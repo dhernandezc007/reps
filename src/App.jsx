@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { advise, cardioText, daysBetween, final, iso, nextRoutine, sessions, totals, volume } from './coach.js'
+import { advise, byDay, cardioText, cleanSets, daysBetween, final, iso, nextRoutine, sessions, startSet, totals, volume } from './coach.js'
 import { byId, EXERCISES, GROUPS, MUSCLES, ROUTINES } from './exercises.js'
 import Demo from './Figure.jsx'
 import { Body, levelOf, Thumb } from './Muscles.jsx'
@@ -18,6 +18,8 @@ const ago = (date, today) => when(date, today).replace(/^(Today|Yesterday)$/, (m
 const setText = ([w, r]) => `${w} lb × ${r}`
 /** One line for a session: total time and distance for cardio, best set for lifts. */
 const sessionText = (ex, s) => (ex.cardio ? cardioText(totals(s.sets)) : setText(s.top))
+/** Every set of a session, in order. */
+const allSets = (ex, sets) => (ex.cardio ? sets.map(cardioText).join(' + ') : sets.map(setText).join(', '))
 const count = (n) => `${n} set${n === 1 ? '' : 's'}`
 
 /** Today's date, kept right when the app is reopened the next morning. */
@@ -137,6 +139,85 @@ function Library({ logs, today, view, setView }) {
   )
 }
 
+/* ---- Sheets ---- */
+function Sheet({ title, close, children }) {
+  const box = useRef()
+  const shut = useRef(close)
+  useEffect(() => { shut.current = close })
+  useEffect(() => {
+    const was = document.activeElement
+    box.current.focus()
+    const k = (e) => e.key === 'Escape' && shut.current()
+    addEventListener('keydown', k)
+    return () => (removeEventListener('keydown', k), was?.focus?.())
+  }, [])
+  return (
+    <div className="scrim" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={box}>
+        <div className="top" style={{ alignItems: 'center' }}><h2>{title}</h2><button className="icon" onClick={close} aria-label="Close"><Icon n="x" /></button></div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Change a logged session, or add a forgotten one. Nothing is saved until Save is tapped.
+ * With `date` it edits that day. Without, it asks for the day (and the exercise, if `ex` is missing)
+ * and adds to anything already logged then.
+ */
+function EditSession({ ex: fixed, date, logs, today, close }) {
+  const adding = !date
+  const [id, setId] = useState(fixed?.id || '')
+  const [day, setDay] = useState(date || today)
+  const ex = byId[id]
+  const [rows, setRows] = useState(() => (date ? logs[id][date].s : ex ? [startSet(ex, logs[id])] : []))
+  const pick = (next) => (setId(next), setRows([startSet(byId[next], logs[next])]))
+  const type = (i, j, text) => setRows(rows.map((s, n) => (n === i ? s.map((v, m) => (m === j ? text : v)) : s)))
+  const sets = ex && cleanSets(ex, rows)
+  const okDay = day >= '2000-01-01' && day <= today
+  const there = (adding && logs[id]?.[day]?.s) || []
+  const noun = ex?.cardio ? ex.noun : 'set'
+  const cols = ex?.cardio ? ['Minutes', 'Miles'] : [ex?.bar ? 'Plates (lb)' : 'Weight (lb)', 'Reps']
+  const save = (e) => { e.preventDefault(); setSets(id, day, [...there, ...sets]); close() }
+  return (
+    <Sheet title={adding ? 'Add to your log' : `Edit ${ex.name}`} close={close}>
+      <form className="name" onSubmit={save}>
+        {adding
+          ? <>
+            {fixed ? <p className="mute">{fixed.name}</p> : <><label htmlFor="edit-ex">Exercise</label>
+              <select id="edit-ex" className="search" value={id} onChange={(e) => pick(e.target.value)}>
+                <option value="" disabled>Choose an exercise</option>
+                {GROUPS.map((g) => <optgroup key={g} label={g}>{EXERCISES.filter((e) => e.group === g).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>)}
+              </select></>}
+            <label htmlFor="edit-day">Day</label>
+            <input id="edit-day" className="search" type="date" required value={day} max={today} onChange={(e) => setDay(e.target.value)} />
+          </>
+          : <p className="mute">{when(date, today)}</p>}
+        {there.length > 0 && <p className="warn num">Already logged that day: {allSets(ex, there)}. These will be added to it.</p>}
+        {ex && <>
+          {rows.length > 0 && <div className="edit-set edit-head" aria-hidden="true"><span /><span>{cols[0]}</span><span>{cols[1]}</span><span /></div>}
+          {rows.map((s, i) => (
+            <div className="edit-set" key={i}>
+              <span>{there.length + i + 1}</span>
+              {s.map((v, j) => {
+                const whole = j === 1 && !ex.cardio
+                return <input key={j} className="num" inputMode={whole ? 'numeric' : 'decimal'} autoComplete="off" value={v} aria-label={`${cols[j]}, ${noun} ${there.length + i + 1}`} onFocus={(e) => e.target.select()}
+                  onChange={(e) => type(i, j, e.target.value.replace(',', '.').replace(whole ? /\D/g : /[^\d.]/g, ''))} />
+              })}
+              <button type="button" aria-label={`Delete ${noun} ${there.length + i + 1}`} onClick={() => setRows(rows.filter((_, n) => n !== i))}><Icon n="x" /></button>
+            </div>
+          ))}
+          <button type="button" className="big soft" onClick={() => setRows([...rows, final(rows) || startSet(ex, logs[id])])}>Add {noun}</button>
+          {ex.bar > 0 && <p className="small mute" style={{ marginTop: 12 }}>Enter the plates only. The {ex.bar} lb bar is counted for you.</p>}
+        </>}
+        {!adding && !rows.length && <p className="warn">Saving now removes {ex.name} from this day.</p>}
+        <button className="big" disabled={!sets || !okDay || (adding && !rows.length)}>{!adding && !rows.length ? 'Remove from log' : 'Save'}</button>
+      </form>
+    </Sheet>
+  )
+}
+
 /* ---- Exercise ---- */
 function Stepper({ id, label, value, set, step, max }) {
   const [text, setText] = useState(null) // what is being typed, if anything
@@ -166,7 +247,7 @@ function paceText(min, mi) {
 
 function Log({ ex, days, today, startRest, next, openNext }) {
   const sets = days?.[today]?.s || []
-  const [w0, r0] = final(sets) || final(sessions(days))?.top || (ex.cardio && [ex.reps[0], Math.round((ex.reps[0] * ex.mph) / 6) / 10]) || [ex.kind === 'Dumbbells' ? 15 : ex.kind === 'Kettlebell' ? 20 : 30, ex.reps[0] + 2]
+  const [w0, r0] = final(sets) || startSet(ex, days)
   // Follows the last set, even if history syncs in late, until a number is changed by hand.
   const [w1, setW] = useState(null)
   const [r1, setR] = useState(null)
@@ -237,9 +318,14 @@ function Chart({ all, cardio }) {
   )
 }
 
-function History({ ex, days, today }) {
-  const all = sessions(days)
-  if (!all.length) return <div className="empty"><h3>{ex.cardio ? 'Nothing logged yet' : 'No sets yet'}</h3><p>Log your first {ex.cardio ? ex.noun : 'set'} and your progress shows up here.</p></div>
+function History({ ex, logs, today }) {
+  const all = sessions(logs[ex.id])
+  const [edit, setEdit] = useState(null) // { date } to change a day, {} to add one
+  const extra = <>
+    <button className="big soft" onClick={() => setEdit({})}>Add a past session</button>
+    {edit && <EditSession ex={ex} date={edit.date} logs={logs} today={today} close={() => setEdit(null)} />}
+  </>
+  if (!all.length) return <><div className="empty"><h3>{ex.cardio ? 'Nothing logged yet' : 'No sets yet'}</h3><p>Log your first {ex.cardio ? ex.noun : 'set'} and your progress shows up here.</p></div>{extra}</>
   const best = all.reduce((b, s) => (s.top[0] > b[0] || (s.top[0] === b[0] && s.top[1] > b[1]) ? s.top : b), [0, 0])
   const sums = all.map((s) => totals(s.sets))
   return (
@@ -247,7 +333,9 @@ function History({ ex, days, today }) {
       <Chart all={all} cardio={ex.cardio} />
       <div className="stats num" style={{ gridTemplateColumns: '1fr 1fr', margin: '10px 0 0' }}>{ex.cardio ? <div><b>{Math.max(...sums.map((s) => s[0]))} min</b><span>Longest</span></div> : <div><b>{best[0]} × {best[1]}</b><span>Personal best</span></div>}<div><b>{all.length}</b><span>Session{all.length === 1 ? '' : 's'}</span></div></div>
       <h2>Sessions</h2>
-      <ul className="list plain">{[...all].reverse().slice(0, 60).map((s) => <li key={s.date}><div className="muscle"><h3>{when(s.date, today)}</h3><p className="num">{ex.cardio ? s.sets.map(cardioText).join(' + ') : s.sets.map(setText).join(', ')}</p></div></li>)}</ul>
+      <p className="small mute" style={{ margin: '-6px 0 12px' }}>Tap a session to change it.</p>
+      <ul className="list plain">{[...all].reverse().slice(0, 60).map((s) => <li key={s.date}><button className="row" onClick={() => setEdit({ date: s.date })}><div><h3>{when(s.date, today)}</h3><p className="num">{allSets(ex, s.sets)}</p></div><Icon n="chev" className="chev" /></button></li>)}</ul>
+      {extra}
     </>
   )
 }
@@ -265,12 +353,31 @@ function Exercise({ ex, logs, today, startRest, flow, open }) {
       <div className="seg" role="tablist">{['Log', 'Learn', 'History'].map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
       {tab === 'Log' && <Log key={today} ex={ex} days={logs[ex.id]} today={today} startRest={startRest} next={byId[nextId]} openNext={() => open(nextId)} />}
       {tab === 'Learn' && <Learn ex={ex} />}
-      {tab === 'History' && <History ex={ex} days={logs[ex.id]} today={today} />}
+      {tab === 'History' && <History ex={ex} logs={logs} today={today} />}
     </main>
   )
 }
 
 /* ---- Progress ---- */
+/** Everything logged, newest day first. Tap an exercise to change it. */
+function WorkoutLog({ logs, today }) {
+  const days = useMemo(() => byDay(logs, EXERCISES), [logs])
+  const [shown, setShown] = useState(2)
+  const [edit, setEdit] = useState(null) // { ex, date } to change a session, {} to add one
+  return (
+    <>
+      {days.length > 0 && <><h2>Workout log</h2><p className="small mute" style={{ margin: '-6px 0 0' }}>Tap an exercise to change it.</p></>}
+      {days.slice(0, shown).map(({ date, done }) => (
+        <section key={date}><h3 className="log-day">{when(date, today)}</h3>
+          <ul className="list">{done.map(({ ex, sets }) => <Row key={ex.id} ex={ex} sub={allSets(ex, sets)} onClick={() => setEdit({ ex, date })} />)}</ul></section>
+      ))}
+      <button className="big soft" onClick={() => setEdit({})}>Add a forgotten exercise</button>
+      {days.length > shown && <button className="big soft" onClick={() => setShown(shown + 7)}>Show earlier days</button>}
+      {edit && <EditSession ex={edit.ex} date={edit.date} logs={logs} today={today} close={() => setEdit(null)} />}
+    </>
+  )
+}
+
 function Progress({ logs, today }) {
   const vol = useMemo(() => volume(logs, EXERCISES, today), [logs, today])
   const top = Math.max(1, ...Object.values(vol))
@@ -284,12 +391,14 @@ function Progress({ logs, today }) {
   const calm = sessions(logs.unwind).filter((s) => { const n = daysBetween(s.date, today); return n >= 0 && n < 7 }).flatMap((s) => s.sets).reduce((t, s) => t + s[0], 0)
   const lifted = lifts.reduce((sum, e) => sum + thisWeek([e]).flatMap((s) => s.sets).reduce((t, [w, r]) => t + (w + e.ex.bar) * r, 0), 0)
   const rested = Object.keys(MUSCLES).filter((m) => !vol[m] && EXERCISES.some((e) => e.primary.includes(m)))
-  if (!all.length) return <main><h1>Progress</h1><div className="empty" style={{ marginTop: 24 }}><h3>Nothing to show yet</h3><p>Log a workout and this fills in with the muscles you trained and how your lifts are moving.</p></div></main>
+  if (!all.length) return <main><h1>Progress</h1><div className="empty" style={{ marginTop: 24 }}><h3>Nothing to show yet</h3><p>Log a workout and this fills in with the muscles you trained and how your lifts are moving.</p></div><WorkoutLog logs={logs} today={today} /></main>
   return (
     <main>
       <h1>Progress</h1><p className="mute">Last 7 days</p>
       <div className="stats num"><div><b>{new Set([...recent, ...moved].map((s) => s.date)).size}</b><span>Workouts</span></div><div><b>{recent.reduce((t, s) => t + s.sets.length, 0)}</b><span>Sets</span></div><div><b>{lifted >= 10000 ? Math.round(lifted / 1000) + 'k' : lifted.toLocaleString()}</b><span>Pounds lifted</span></div></div>
       {calm > 0 && <p className="mute small" style={{ margin: '-6px 4px 16px' }}>Plus {calm} quiet minute{calm === 1 ? '' : 's'} in Unwind.</p>}
+      <WorkoutLog logs={logs} today={today} />
+      <h2>Muscles trained</h2>
       <div className="maps"><div><Body level={level} view="front" label="Front muscles trained this week" />Front</div><div><Body level={level} view="back" label="Back muscles trained this week" />Back</div></div>
       <p className="small mute" style={{ margin: '12px 4px 0' }}>Stronger shade means more sets.</p>
       {recent.length > 0 && rested.length > 0 && <div className="tip" style={{ marginTop: 20 }}><h3>Not trained this week</h3><p>{rested.map((m) => MUSCLES[m].name).join(', ')}</p></div>}
@@ -324,14 +433,6 @@ function Data({ status, name, close }) {
   const saveName = () => { if (who.trim() !== name) setName(who) }
   const [msg, setMsg] = useState('')
   const [text, setText] = useState('')
-  const box = useRef()
-  useEffect(() => {
-    const was = document.activeElement
-    box.current.focus()
-    const k = (e) => e.key === 'Escape' && close()
-    addEventListener('keydown', k)
-    return () => (removeEventListener('keydown', k), was?.focus?.())
-  }, [close])
   const copy = async () => {
     try { await navigator.clipboard.writeText(exportLogs()); setMsg('Backup copied. Paste it into Notes to keep it safe.') }
     catch { setText(exportLogs()); setMsg('Copying is blocked here. Select the text below and copy it.') }
@@ -341,22 +442,19 @@ function Data({ status, name, close }) {
     catch { setMsg('That does not look like a Reps backup. Copy the whole text and try again.') }
   }
   return (
-    <div className="scrim" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label="You" tabIndex={-1} ref={box}>
-        <div className="top" style={{ alignItems: 'center' }}><h2>You</h2><button className="icon" onClick={close} aria-label="Close"><Icon n="x" /></button></div>
-        <form className="name" onSubmit={(e) => { e.preventDefault(); saveName(); close() }}>
-          <label htmlFor="name">First name</label>
-          <input id="name" className="search" value={who} maxLength={30} autoComplete="given-name" enterKeyHint="done" placeholder="Used in your greeting" onChange={(e) => setWho(e.target.value)} />
-          <button className="big" disabled={who.trim() === name}>Save name</button>
-        </form>
-        <h2 style={{ marginTop: 28 }}>Your data</h2>
-        <p className="mute">{status === 'synced' ? 'Your log is saved to your Claude account and on this device.' : status === 'memory' ? 'Your log is not being saved in this browser.' : 'Your log is saved on this device only. Copy a backup now and then.'}</p>
-        <button className="big soft" onClick={copy}>Copy backup</button>
-        <textarea id="restore" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a backup here to restore it" aria-label="Backup text" />
-        <button className="big soft" disabled={!text.trim()} onClick={restore}>Restore</button>
-        <p className="small" role="status" style={{ marginTop: 12 }}>{msg}</p>
-      </div>
-    </div>
+    <Sheet title="You" close={close}>
+      <form className="name" onSubmit={(e) => { e.preventDefault(); saveName(); close() }}>
+        <label htmlFor="name">First name</label>
+        <input id="name" className="search" value={who} maxLength={30} autoComplete="given-name" enterKeyHint="done" placeholder="Used in your greeting" onChange={(e) => setWho(e.target.value)} />
+        <button className="big" disabled={who.trim() === name}>Save name</button>
+      </form>
+      <h2 style={{ marginTop: 28 }}>Your data</h2>
+      <p className="mute">{status === 'synced' ? 'Your log is saved to your Claude account and on this device.' : status === 'memory' ? 'Your log is not being saved in this browser.' : 'Your log is saved on this device only. Copy a backup now and then.'}</p>
+      <button className="big soft" onClick={copy}>Copy backup</button>
+      <textarea id="restore" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a backup here to restore it" aria-label="Backup text" />
+      <button className="big soft" disabled={!text.trim()} onClick={restore}>Restore</button>
+      <p className="small" role="status" style={{ marginTop: 12 }}>{msg}</p>
+    </Sheet>
   )
 }
 
@@ -394,7 +492,6 @@ export default function App() {
   const flow = ROUTINES.find((r) => r.id === flowId)
   const openInFlow = (id) => { if (routine) setFlow(routine.id); go(id) }
   useEffect(() => { if (!ex && !routine) setFlow(null) }, [ex, routine])
-  const close = useRef(() => setData(false)).current
   const pose = route.startsWith('pose-') && poseById[route.slice(5)]
   const start = (x) => { setRest(null); setPlan(x) }
   const p = { logs, today, status, name }
@@ -411,7 +508,7 @@ export default function App() {
       {rest && <Rest end={rest} set={setRest} />}
       <nav className="tabs" aria-label="Main">{TABS.map(([id, name, d]) => <a key={id} href={'#' + id} aria-current={(flow && ex ? 'today' : tab) === id ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{name}</a>)}</nav>
       {plan && <Player plan={plan} logs={logs} today={today} close={() => setPlan(null)} />}
-      {data && <Data status={status} name={name} close={close} />}
+      {data && <Data status={status} name={name} close={() => setData(false)} />}
     </div>
   )
 }

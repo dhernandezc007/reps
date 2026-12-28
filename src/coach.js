@@ -26,6 +26,28 @@ const tidy = (n) => Math.round(n * 100) / 100
 export const totals = (sets) => sets.reduce(([m, d], s) => [tidy(m + s[0]), tidy(d + s[1])], [0, 0])
 export const cardioText = ([min, mi]) => `${min} min${mi ? `, ${mi} mi` : ''}`
 
+/** Where the number pickers start: the last session's best set, or a gentle first guess. */
+export const startSet = (ex, days) =>
+  final(sessions(days))?.top ||
+  (ex.cardio
+    ? [ex.reps[0], Math.round((ex.reps[0] * ex.mph) / 6) / 10]
+    : [ex.kind === 'Dumbbells' ? 15 : ex.kind === 'Kettlebell' ? 20 : 30, ex.reps[0] + 2])
+
+/** Typed values turned into sets, or null if one is unfinished. Distance may be left blank. */
+export function cleanSets(ex, rows) {
+  const max = ex.cardio ? [600, 100] : [1500, 100]
+  const sets = rows.map((row) => row.map((v, i) => Math.min(max[i], ex.cardio && i === 1 && v === '' ? 0 : parseFloat(v))))
+  const ok = sets.every(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && (ex.cardio ? a > 0 : b > 0))
+  return ok ? sets : null
+}
+
+/** Everything logged, grouped by day, newest first. */
+export function byDay(logs, exercises) {
+  const days = {}
+  for (const ex of exercises) for (const { date, sets } of sessions(logs[ex.id])) (days[date] = days[date] || []).push({ ex, sets })
+  return Object.keys(days).sort().reverse().map((date) => ({ date, done: days[date] }))
+}
+
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
 const PLATEAU_DAYS = 14
 const LAYOFF_DAYS = 21

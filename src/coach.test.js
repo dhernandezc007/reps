@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advise, sessions, totals, volume, daysBetween } from './coach.js'
+import { advise, byDay, cleanSets, sessions, totals, volume, daysBetween } from './coach.js'
 
 const ex = { id: 'x', reps: [8, 12], step: 5, primary: ['chest'], secondary: ['triceps'] }
 const log = (o) => Object.fromEntries(Object.entries(o).map(([d, s]) => [d, { s }]))
@@ -56,3 +56,16 @@ test('cardio stops adding minutes at the top of its range', () => assert.equal(a
 test('cardio eases back in after a break', () => assert.equal(advise(walk, log({ '2026-01-01': [[30, 1.5]] }), '2026-03-15').options[0].w, 20))
 test('cardio is not counted as sets', () => assert.deepEqual(volume({ w: log({ '2026-03-14': [[20, 1]] }) }, [walk], '2026-03-15'), {}))
 test('session totals add up cleanly', () => assert.deepEqual(totals([[10, 0.1], [10.5, 0.2]]), [20.5, 0.3]))
+test('edited sets are read as numbers, and unfinished ones are refused', () => {
+  assert.deepEqual(cleanSets({}, [['42.5', '8'], [50, 10]]), [[42.5, 8], [50, 10]])
+  assert.deepEqual(cleanSets({}, [['0', '8']]), [[0, 8]])
+  assert.equal(cleanSets({}, [['', '8']]), null)
+  assert.equal(cleanSets({}, [['50', '0']]), null)
+  assert.deepEqual(cleanSets({ cardio: true }, [['20', '']]), [[20, 0]])
+  assert.equal(cleanSets({ cardio: true }, [['0', '1']]), null)
+})
+test('the log is grouped by day, newest first, without emptied days', () => {
+  const a = { id: 'a' }, b = { id: 'b' }
+  const logs = { a: { '2026-03-01': { s: [[50, 8]] }, '2026-03-04': { s: [] } }, b: { '2026-03-01': { s: [[20, 9]] }, '2026-03-02': { s: [[25, 9]] } } }
+  assert.deepEqual(byDay(logs, [a, b]).map((d) => [d.date, d.done.map((e) => e.ex.id)]), [['2026-03-02', ['b']], ['2026-03-01', ['a', 'b']]])
+})
