@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 const L = { torso: 52, ua: 30, fa: 30, th: 44, sh: 42 }
 const rad = (d) => (d * Math.PI) / 180
 const go = ([x, y], deg, len) => [x + Math.cos(rad(deg)) * len, y + Math.sin(rad(deg)) * len]
+const ease = (x) => x * x * (3 - 2 * x)
 const mix = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t)
 
 /** Two-bone solve: where the elbow or knee sits between two ends. */
@@ -41,6 +42,7 @@ function solve(p) {
   j.toe = p.toe || go(j.ft, p.fd ?? 0, 13)
   if (p.ft2) [j.kn2, j.ft2] = p.kn2 ? [p.kn2, p.ft2] : joint(p.hip, p.ft2, L.th, L.sh, -1)
   if (j.ft2) j.toe2 = go(j.ft2, p.fd2 ?? 0, 13)
+  if (p.ua2 !== undefined) (j.el2 = go(j.sh, p.ua2, L.ua)), (j.ha2 = go(j.el2, p.fa2, L.fa))
   j.arch = p.arch || 0
   return j
 }
@@ -59,6 +61,32 @@ const bell = (c) => [disc(c, 7.5)]
 /** Kettlebell hanging from a hand, in the direction `deg`. */
 const kettle = (c, deg = 90) => [['k', go(c, deg, 5)], disc(go(c, deg, 15), 9.5)]
 const mat = () => [l([12, 191], [208, 191], 4)]
+
+/* Walking and running loop instead of going from a to b. A step cycle starts as
+   the foot lands; `hip` and `knee` are [moment, degrees of bend] through it. */
+const cycle = (keys, at) => {
+  at -= Math.floor(at)
+  const i = keys.findIndex(([k], n) => at >= k && at < (keys[n + 1]?.[0] ?? 1))
+  const [k0, v0] = keys[i], [k1, v1] = keys[i + 1] || [1, keys[0][1]]
+  return mix(v0, v1, ease((at - k0) / (k1 - k0)))
+}
+const ANKLE = 176 // ankle height when standing on the belt
+const gait = ({ secs, lean, arm, bend, low, hip, knee }) => (sec) => {
+  const at = sec / secs
+  const leg = (ph) => {
+    const tha = 90 - cycle(hip, ph), sha = tha + cycle(knee, ph)
+    const tilt = sha - 90, fd = Math.sign(tilt) * Math.max(0, Math.abs(tilt) - 12)
+    const kn = go([0, 0], tha, L.th), ft = go(kn, sha, L.sh)
+    return { tha, sha, fd, kn, ft, low: Math.max(ft[1], go(ft, fd, 13)[1]) }
+  }
+  const a = leg(at), b = leg(at + 0.5)
+  const y = Math.min(ANKLE - Math.max(a.low, b.low), low) // stand on the lower foot; `low` leaves air between running steps
+  const on = ([px, py]) => [106 + px, y + py]
+  const swing = arm * Math.cos(at * 2 * Math.PI)
+  return { hip: [106, y], tor: lean - 90, tha: a.tha, sha: a.sha, fd: a.fd, kn2: on(b.kn), ft2: on(b.ft), fd2: b.fd,
+    ua: 90 + swing, fa: 90 + swing - bend, ua2: 90 - swing, fa2: 90 - swing - bend }
+}
+const treadmill = () => [pad([44, 186], [184, 186]), l([184, 184], [196, 84], 5), l([196, 84], [172, 92], 5), l([190, 78], [200, 90], 7)]
 const SIT = { hip: [95, 130], ft: [143, 181], sh: [90, 78] }
 
 const SIDE = {
@@ -68,6 +96,8 @@ const SIDE = {
     under: () => [...seat(82, 126, 143), pad([62, 82], [86, 134])], over: (j) => [l([52, 34], j.ha), l([52, 34], [52, FLOOR]), disc(j.ha, 5)] },
   'smith-bench': { a: { hip: [130, 128], ft: [172, 181], sh: [78, 128], ha: [84, 111] }, b: { ha: [84, 70] }, hot: ['ua', 'chest'],
     under: () => [...rails(84), pad([56, 139], [142, 139]), l([66, 142], [66, FLOOR]), l([132, 142], [132, FLOOR])], over: (j) => [disc(j.ha, 15), ['h', j.ha, 4]] },
+  'smith-incline': { a: { hip: [98, 132], ft: [146, 181], sh: [74, 86], ha: [92, 73] }, b: { ha: [92, 32] }, hot: ['ua', 'chest'],
+    under: () => [...rails(92), ...seat(82, 126, 143), pad([62, 82], [86, 134])], over: (j) => [disc(j.ha, 13), ['h', j.ha, 4]] },
   'db-bench': { a: { hip: [130, 128], ft: [172, 181], sh: [78, 128], ha: [88, 110] }, b: { ha: [80, 70] }, hot: ['ua', 'chest'],
     under: () => [pad([56, 139], [142, 139]), l([66, 142], [66, FLOOR]), l([132, 142], [132, FLOOR])], over: (j) => bell(j.ha) },
   'lat-pulldown': { a: { ...SIT, sh: [93, 78], ha: [108, 21] }, b: { sh: [87, 79], ha: [106, 72] }, hot: ['ua', 'back'],
@@ -107,6 +137,13 @@ const SIDE = {
     under: (j) => [l([44, 20], [136, 178], 4), l([136, 178], [190, FLOOR], 4), l([140, 169], [182, 188], 7), pad(go(j.sh, 150, 13), go(j.hip, 150, 13), 9)], over: (j) => [pad(go(j.sh, -120, 9), go(go(j.sh, -120, 9), -30, 8), 8)] },
   'smith-rdl': { a: { hip: [90, 97], ft: [92, 181], sh: [95, 45], ha: [104, 104] }, b: { hip: [66, 101], sh: [112, 77], ha: [104, 136], nod: -20 }, hot: ['thb', 'glute'],
     under: () => rails(104), over: (j) => [disc(j.ha, 15), ['h', j.ha, 4]] },
+  'db-rdl': { a: { hip: [90, 97], ft: [92, 181], sh: [95, 45], ha: [102, 104] }, b: { hip: [66, 101], sh: [112, 77], ha: [108, 136], nod: -20 }, hot: ['thb', 'glute'],
+    under: () => [], over: (j) => bell(j.ha) },
+  'hip-thrust': { a: { hip: [112, 163], ft: [164, 181], sh: [72, 130], nod: -105, ha: [118, 147] }, b: { hip: [124, 131], nod: -150, ha: [122, 114] }, hot: ['thb', 'glute'],
+    under: () => [...rails(120), pad([44, 146], [76, 146]), l([60, 150], [60, FLOOR])], over: (j) => [disc([120, j.ha[1]], 12), ['h', [120, j.ha[1]], 4]] },
+  'treadmill-walk': { gait: gait({ secs: 1.15, lean: 2, arm: 24, bend: 18, low: 200, hip: [[0, 24], [0.52, -14], [0.85, 27]], knee: [[0, 4], [0.14, 14], [0.4, 5], [0.7, 58], [0.96, 4]] }), hot: ['shin', 'glute'], hot2: ['shin'], under: treadmill },
+  'treadmill-jog': { gait: gait({ secs: 0.8, lean: 6, arm: 32, bend: 82, low: 95, hip: [[0, 28], [0.4, -16], [0.78, 38]], knee: [[0, 14], [0.16, 34], [0.38, 14], [0.66, 88], [0.95, 14]] }), hot: ['th', 'shin'], hot2: ['th', 'shin'], under: treadmill },
+  'treadmill-run': { gait: gait({ secs: 0.66, lean: 10, arm: 44, bend: 92, low: 94, hip: [[0, 34], [0.36, -24], [0.76, 56]], knee: [[0, 16], [0.14, 36], [0.34, 14], [0.62, 112], [0.94, 18]] }), hot: ['th', 'thb', 'shin'], hot2: ['th', 'shin'], under: treadmill },
   'glute-kickback': { a: { hip: [104, 98], sh: [142, 62], ha: [168, 96], tha: 62, sha: 128, fd: 60 }, b: { tha: 132, sha: 146, fd: 70 }, hot: ['thb', 'glute'],
     under: () => [['f', [104, 98], [112, 140]], ['f', [112, 140], [104, 181]], ['f', [104, 181], [117, 181]], pad([132, 88], [158, 66], 9), l([146, 80], [176, FLOOR]), l([86, FLOOR], [190, FLOOR])],
     over: (j) => { const m = go(j.ft, 150, 7); return [l(go(m, 60, 12), go(m, -120, 10), 7)] } },
@@ -195,7 +232,7 @@ const Gear = ({ shapes }) =>
   })
 
 function Side({ def, t }) {
-  const j = solve(lerpPose(def.a, def.b, t))
+  const j = solve(def.gait ? def.gait(t) : lerpPose(def.a, def.b, t))
   const on = (k) => def.hot.includes(k)
   // Patches of working muscle that sit on the trunk
   const along = (f, off) => go(mix(j.sh, j.hip, f), j.up + 90, off)
@@ -203,6 +240,7 @@ function Side({ def, t }) {
     <>
       <Gear shapes={def.under(j)} />
       {j.ft2 && <><Bone a={j.ft2} b={j.toe2} w={9} far /><Bone a={j.kn2} b={j.ft2} w={12} far on={def.hot2?.includes('shin')} /><Bone a={j.hip} b={j.kn2} w={15} far on={def.hot2?.includes('th')} /></>}
+      {j.ha2 && <><Bone a={j.sh} b={j.el2} w={11} far /><Bone a={j.el2} b={j.ha2} w={9} far /></>}
       <circle cx={j.head[0]} cy={j.head[1]} r="10.5" className="fig-fill" />
       <Bone a={j.ft} b={j.toe} w={9} />
       <Bone a={j.kn} b={j.ft} w={12} on={on('shin')} />
@@ -254,7 +292,7 @@ function Front({ def, t }) {
 }
 
 // Centre each scene: machines with a weight stack fill the frame, the rest sit left of it.
-const SHIFT = { 'barbell-curl': -14, 'db-curl': -14, 'incline-curl': -8, 'preacher-curl': 0, 'concentration-curl': -6, 'goblet-squat': -14, 'kb-swing': 6, 'kb-deadlift': -14, 'kb-rdl': -14, 'kb-lunge': -14, 'chest-press': 0, 'incline-press': -8, 'shoulder-press': -8, 'biceps-curl': 0, 'triceps-extension': 0, 'back-extension': 14, 'smith-squat': -14, 'smith-rdl': -14, 'smith-bench': 0, 'db-bench': 0, 'leg-extension': 0, 'leg-curl': 0, 'ab-crunch': 0, 'hammer-curl': 4 }
+const SHIFT = { 'barbell-curl': -14, 'db-curl': -14, 'incline-curl': -8, 'preacher-curl': 0, 'concentration-curl': -6, 'goblet-squat': -14, 'kb-swing': 6, 'kb-deadlift': -14, 'kb-rdl': -14, 'kb-lunge': -14, 'chest-press': 0, 'incline-press': -8, 'smith-incline': -8, 'shoulder-press': -8, 'biceps-curl': 0, 'triceps-extension': 0, 'back-extension': 14, 'smith-squat': -14, 'smith-rdl': -14, 'db-rdl': -14, 'hip-thrust': 0, 'treadmill-walk': 8, 'treadmill-jog': 8, 'treadmill-run': 8, 'smith-bench': 0, 'db-bench': 0, 'leg-extension': 0, 'leg-curl': 0, 'ab-crunch': 0, 'hammer-curl': 4 }
 const frame = (id) => `${SHIFT[id] ?? (FRONT[id] ? 10 : SIDE[id].pose ? 0 : 16)} 0 220 194`
 
 export function Pose({ id, t }) {
@@ -264,7 +302,6 @@ export function Pose({ id, t }) {
 }
 
 // One rep: lift for 1.1s, hold, lower for 2s, rest. Shows the tempo to copy.
-const ease = (x) => x * x * (3 - 2 * x)
 const tempo = (s) => {
   s %= 4
   if (s < 0.4) return 0
@@ -299,7 +336,7 @@ export default function Demo({ id, name }) {
     const tick = (now) => {
       clock.current += prev ? Math.min(now - prev, 100) / 1000 : 0
       prev = now
-      setT(def.pose ? holdTempo(clock.current, def.sway) : tempo(clock.current))
+      setT(def.gait ? clock.current : def.pose ? holdTempo(clock.current, def.sway) : tempo(clock.current))
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)

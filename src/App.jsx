@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { advise, daysBetween, final, iso, nextRoutine, sessions, volume } from './coach.js'
+import { advise, cardioText, daysBetween, final, iso, nextRoutine, sessions, totals, volume } from './coach.js'
 import { byId, EXERCISES, GROUPS, MUSCLES, ROUTINES } from './exercises.js'
 import Demo from './Figure.jsx'
 import { Body, levelOf, Thumb } from './Muscles.jsx'
@@ -13,7 +13,11 @@ const when = (date, today) => {
   const n = daysBetween(date, today)
   return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? `${n} days ago` : new Date(date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
+/** The same, for the middle of a sentence. Month names keep their capital. */
+const ago = (date, today) => when(date, today).replace(/^(Today|Yesterday)$/, (m) => m.toLowerCase())
 const setText = ([w, r]) => `${w} lb × ${r}`
+/** One line for a session: total time and distance for cardio, best set for lifts. */
+const sessionText = (ex, s) => (ex.cardio ? cardioText(totals(s.sets)) : setText(s.top))
 const count = (n) => `${n} set${n === 1 ? '' : 's'}`
 
 /** Today's date, kept right when the app is reopened the next morning. */
@@ -92,9 +96,11 @@ function Today({ logs, status, name, today, openRoutine, openData }) {
         <Body level={level} view={next.id === 'pull' ? 'back' : 'front'} />
       </button>
       {tips.length > 0 && <><h2>Suggestions</h2><ul className="list">{tips.map(({ ex, a }) => <Row key={ex.id} ex={ex} sub={a.options?.[0] ? `${a.title}: ${a.options[0].label}` : a.title} />)}</ul></>}
-      {done.length > 0 && <><h2>Done today</h2><ul className="list">{done.map((ex) => { const s = sessions({ t: logs[ex.id][today] })[0]; return <Row key={ex.id} ex={ex} done sub={`${count(s.sets.length)}, best ${setText(s.top)}`} /> })}</ul></>}
+      {done.length > 0 && <><h2>Done today</h2><ul className="list">{done.map((ex) => { const s = sessions({ t: logs[ex.id][today] })[0]; return <Row key={ex.id} ex={ex} done sub={ex.cardio ? sessionText(ex, s) : `${count(s.sets.length)}, best ${setText(s.top)}`} /> })}</ul></>}
       <h2>Workouts</h2>
       <ul className="list plain">{ROUTINES.map((r) => <li key={r.id}><button className="row" onClick={() => openRoutine(r.id)}><div><h3>{r.name}</h3><p>{r.note}</p></div><Icon n="chev" className="chev" /></button></li>)}</ul>
+      <h2>Cardio</h2>
+      <ul className="list">{EXERCISES.filter((e) => e.cardio).map((ex) => { const last = final(sessions(logs[ex.id])); return <Row key={ex.id} ex={ex} sub={last ? `${sessionText(ex, last)}, ${ago(last.date, today)}` : `${ex.reps[0]} to ${ex.reps[1]} minutes`} /> })}</ul>
     </main>
   )
 }
@@ -116,7 +122,7 @@ function Routine({ r, logs, today, open }) {
 function Library({ logs, today, view, setView }) {
   const { q, g } = view
   const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  const hit = (e) => { const t = [e.name, e.kind, e.group, ...e.primary.map((m) => MUSCLES[m].name + ' ' + MUSCLES[m].latin)].join(' ').toLowerCase(); return words.every((w) => t.includes(w)) }
+  const hit = (e) => { const t = [e.name, e.id, e.kind, e.group, ...e.primary.map((m) => MUSCLES[m].name + ' ' + MUSCLES[m].latin)].join(' ').toLowerCase(); return words.every((w) => t.includes(w)) }
   const found = EXERCISES.filter((e) => (g === 'All' || e.group === g) && hit(e))
   return (
     <main>
@@ -124,7 +130,7 @@ function Library({ logs, today, view, setView }) {
       <input id="search" className="search" type="search" placeholder="Search by name or muscle" aria-label="Search exercises" value={q} onChange={(e) => setView({ g, q: e.target.value })} />
       <div className="chips">{['All', ...GROUPS].map((n) => <button key={n} aria-pressed={g === n} onClick={() => setView({ q, g: n })}>{n}</button>)}</div>
       {GROUPS.filter((n) => found.some((e) => e.group === n)).map((n) => (
-        <section key={n}><h2>{n}</h2><ul className="list">{found.filter((e) => e.group === n).map((ex) => { const last = final(sessions(logs[ex.id])); return <Row key={ex.id} ex={ex} sub={last ? `${setText(last.top)}, ${when(last.date, today).toLowerCase().replace(/^[a-z]{3} \d/, (m) => m[0].toUpperCase() + m.slice(1))}` : ex.kind} /> })}</ul></section>
+        <section key={n}><h2>{n}</h2><ul className="list">{found.filter((e) => e.group === n).map((ex) => { const last = final(sessions(logs[ex.id])); return <Row key={ex.id} ex={ex} sub={last ? `${sessionText(ex, last)}, ${ago(last.date, today)}` : ex.kind} /> })}</ul></section>
       ))}
       {!found.length && <div className="empty" style={{ marginTop: 24 }}><h3>No matches</h3><p>Try a muscle, like “glutes” or “back”.</p></div>}
     </main>
@@ -135,7 +141,7 @@ function Library({ logs, today, view, setView }) {
 function Stepper({ id, label, value, set, step, max }) {
   const [text, setText] = useState(null) // what is being typed, if anything
   const clamp = (n) => Math.min(max, Math.max(0, n))
-  const bump = (d) => (setText(null), set(clamp(Math.round((value + d) * 10) / 10)))
+  const bump = (d) => (setText(null), set(clamp(Math.round((value + d) * 100) / 100)))
   return (
     <div className="step">
       <label htmlFor={id}>{label}</label>
@@ -151,19 +157,27 @@ function Stepper({ id, label, value, set, step, max }) {
   )
 }
 
+/** Speed and pace worked out from time and distance. */
+function paceText(min, mi) {
+  if (!min || !mi) return 'Add the distance to see your speed.'
+  const sec = Math.round((min / mi) * 60)
+  return `${((mi / min) * 60).toFixed(1)} mph, ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} per mile`
+}
+
 function Log({ ex, days, today, startRest, next, openNext }) {
   const sets = days?.[today]?.s || []
-  const [w0, r0] = final(sets) || final(sessions(days))?.top || [ex.kind === 'Dumbbells' ? 15 : ex.kind === 'Kettlebell' ? 20 : 30, ex.reps[0] + 2]
+  const [w0, r0] = final(sets) || final(sessions(days))?.top || (ex.cardio && [ex.reps[0], Math.round((ex.reps[0] * ex.mph) / 6) / 10]) || [ex.kind === 'Dumbbells' ? 15 : ex.kind === 'Kettlebell' ? 20 : 30, ex.reps[0] + 2]
   // Follows the last set, even if history syncs in late, until a number is changed by hand.
   const [w1, setW] = useState(null)
   const [r1, setR] = useState(null)
   const w = w1 ?? w0, r = r1 ?? r0
+  const label = ex.cardio ? ex.noun[0].toUpperCase() + ex.noun.slice(1) : 'Set'
   // Advice is based on earlier sessions, so it stays put while today's sets go in.
   const advice = useMemo(() => { const { [today]: _, ...past } = days || {}; return advise(ex, past, today) }, [ex, days, today])
   const add = () => {
     document.activeElement?.blur()
     setSets(ex.id, today, [...sets, [w, r]])
-    startRest()
+    if (!ex.cardio) startRest()
   }
   return (
     <>
@@ -171,9 +185,12 @@ function Log({ ex, days, today, startRest, next, openNext }) {
         <h3>{advice.title}</h3><p>{advice.body}</p>
         {advice.options?.length > 0 && <div className="opts">{advice.options.map((o) => <button key={o.label} className="num" onClick={() => (setW(o.w), setR(o.r))}>{o.label}</button>)}</div>}
       </div>
-      <div className="entry"><Stepper id="weight" label="Weight (lb)" value={w} set={setW} step={5} max={1500} /><Stepper id="reps" label="Reps" value={r} set={setR} step={1} max={100} /></div>
-      <button className="big" disabled={!r} onClick={add}>Log set {sets.length + 1}</button>
-      {sets.length > 0 && <ol className="list plain sets">{sets.map((s, i) => <li key={i}><div className="set"><span>Set {i + 1}</span><strong className="num">{setText(s)}</strong><button aria-label={`Delete set ${i + 1}`} onClick={() => setSets(ex.id, today, sets.filter((_, j) => j !== i))}><Icon n="x" /></button></div></li>)}</ol>}
+      {ex.cardio
+        ? <><div className="entry"><Stepper id="minutes" label="Minutes" value={w} set={setW} step={1} max={600} /><Stepper id="miles" label="Distance (mi)" value={r} set={setR} step={0.1} max={100} /></div><p className="small mute num pace">{paceText(w, r)}</p></>
+        : <div className="entry"><Stepper id="weight" label={ex.bar ? 'Plates (lb)' : 'Weight (lb)'} value={w} set={setW} step={5} max={1500} /><Stepper id="reps" label="Reps" value={r} set={setR} step={1} max={100} /></div>}
+      {ex.bar > 0 && <p className="small mute num pace">{w} lb plates + {ex.bar} lb bar = {Math.round((w + ex.bar) * 100) / 100} lb total</p>}
+      <button className="big" disabled={ex.cardio ? !w : !r} onClick={add}>{ex.cardio ? `Log ${ex.noun}` : `Log set ${sets.length + 1}`}</button>
+      {sets.length > 0 && <ol className="list plain sets">{sets.map((s, i) => <li key={i}><div className="set"><span>{label} {i + 1}</span><strong className="num">{ex.cardio ? cardioText(s) : setText(s)}</strong><button aria-label={`Delete ${label.toLowerCase()} ${i + 1}`} onClick={() => setSets(ex.id, today, sets.filter((_, j) => j !== i))}><Icon n="x" /></button></div></li>)}</ol>}
       {next && sets.length > 0 && <button className="next row" onClick={openNext}><Thumb ex={next} /><div><p>Next</p><h3>{next.name}</h3></div><Icon n="chev" className="chev" /></button>}
     </>
   )
@@ -197,37 +214,40 @@ function Learn({ ex }) {
   )
 }
 
-function Chart({ all }) {
+function Chart({ all, cardio }) {
   const pts = all.slice(-12)
-  const ys = pts.map((s) => s.top[0])
+  const val = (s) => (cardio ? totals(s.sets)[0] : s.top[0])
+  const unit = cardio ? 'min' : 'lb'
+  const ys = pts.map(val)
   const lo = Math.min(...ys), hi = Math.max(...ys), W = 300, H = 110
-  const at = pts.map((s, i) => [pts.length > 1 ? 5 + (i / (pts.length - 1)) * (W - 10) : W / 2, hi === lo ? H / 2 : H - 24 - ((s.top[0] - lo) / (hi - lo)) * (H - 50)])
+  const at = pts.map((s, i) => [pts.length > 1 ? 5 + (i / (pts.length - 1)) * (W - 10) : W / 2, hi === lo ? H / 2 : H - 24 - ((val(s) - lo) / (hi - lo)) * (H - 50)])
   const day = (s) => new Date(s.date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   const [ex, ey] = final(at)
   return (
     <div className="chart">
-      <h3>Best set by session</h3>
-      <svg viewBox={`0 0 ${W} ${H + 24}`} role="img" aria-label={`Weight went from ${ys[0]} to ${final(ys)} pounds over ${pts.length} sessions`}>
+      <h3>{cardio ? 'Minutes by session' : 'Best set by session'}</h3>
+      <svg viewBox={`0 0 ${W} ${H + 24}`} role="img" aria-label={`${cardio ? 'Time' : 'Weight'} went from ${ys[0]} to ${final(ys)} ${cardio ? 'minutes' : 'pounds'} over ${pts.length} sessions`}>
         <polyline points={at.map((p) => p.join()).join(' ')} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         <circle cx={ex} cy={ey} r="5" fill="var(--ink)" />
-        <text x={ex + (pts.length > 1 ? 5 : 0)} y={ey - 12} textAnchor={pts.length > 1 ? 'end' : 'middle'} style={{ fill: 'var(--ink)', fontWeight: 600 }}>{final(ys)} lb</text>
-        {pts.length > 1 && <><text x="0" y={at[0][1] + (ys[0] > ys[1] ? -12 : 20)}>{ys[0]} lb</text><text x="0" y={H + 20}>{day(pts[0])}</text></>}
+        <text x={ex + (pts.length > 1 ? 5 : 0)} y={ey - 12} textAnchor={pts.length > 1 ? 'end' : 'middle'} style={{ fill: 'var(--ink)', fontWeight: 600 }}>{final(ys)} {unit}</text>
+        {pts.length > 1 && <><text x="0" y={at[0][1] + (ys[0] > ys[1] ? -12 : 20)}>{ys[0]} {unit}</text><text x="0" y={H + 20}>{day(pts[0])}</text></>}
         <text x={pts.length > 1 ? W : W / 2} y={H + 20} textAnchor={pts.length > 1 ? 'end' : 'middle'}>{day(final(pts))}</text>
       </svg>
     </div>
   )
 }
 
-function History({ days, today }) {
+function History({ ex, days, today }) {
   const all = sessions(days)
-  if (!all.length) return <div className="empty"><h3>No sets yet</h3><p>Log your first set and your progress shows up here.</p></div>
+  if (!all.length) return <div className="empty"><h3>{ex.cardio ? 'Nothing logged yet' : 'No sets yet'}</h3><p>Log your first {ex.cardio ? ex.noun : 'set'} and your progress shows up here.</p></div>
   const best = all.reduce((b, s) => (s.top[0] > b[0] || (s.top[0] === b[0] && s.top[1] > b[1]) ? s.top : b), [0, 0])
+  const sums = all.map((s) => totals(s.sets))
   return (
     <>
-      <Chart all={all} />
-      <div className="stats num" style={{ gridTemplateColumns: '1fr 1fr', margin: '10px 0 0' }}><div><b>{best[0]} × {best[1]}</b><span>Personal best</span></div><div><b>{all.length}</b><span>Session{all.length === 1 ? '' : 's'}</span></div></div>
+      <Chart all={all} cardio={ex.cardio} />
+      <div className="stats num" style={{ gridTemplateColumns: '1fr 1fr', margin: '10px 0 0' }}>{ex.cardio ? <div><b>{Math.max(...sums.map((s) => s[0]))} min</b><span>Longest</span></div> : <div><b>{best[0]} × {best[1]}</b><span>Personal best</span></div>}<div><b>{all.length}</b><span>Session{all.length === 1 ? '' : 's'}</span></div></div>
       <h2>Sessions</h2>
-      <ul className="list plain">{[...all].reverse().slice(0, 60).map((s) => <li key={s.date}><div className="muscle"><h3>{when(s.date, today)}</h3><p className="num">{s.sets.map(setText).join(', ')}</p></div></li>)}</ul>
+      <ul className="list plain">{[...all].reverse().slice(0, 60).map((s) => <li key={s.date}><div className="muscle"><h3>{when(s.date, today)}</h3><p className="num">{ex.cardio ? s.sets.map(cardioText).join(' + ') : s.sets.map(setText).join(', ')}</p></div></li>)}</ul>
     </>
   )
 }
@@ -245,7 +265,7 @@ function Exercise({ ex, logs, today, startRest, flow, open }) {
       <div className="seg" role="tablist">{['Log', 'Learn', 'History'].map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
       {tab === 'Log' && <Log key={today} ex={ex} days={logs[ex.id]} today={today} startRest={startRest} next={byId[nextId]} openNext={() => open(nextId)} />}
       {tab === 'Learn' && <Learn ex={ex} />}
-      {tab === 'History' && <History days={logs[ex.id]} today={today} />}
+      {tab === 'History' && <History ex={ex} days={logs[ex.id]} today={today} />}
     </main>
   )
 }
@@ -256,22 +276,29 @@ function Progress({ logs, today }) {
   const top = Math.max(1, ...Object.values(vol))
   const level = Object.fromEntries(Object.entries(vol).map(([m, v]) => [m, v / top]))
   const all = EXERCISES.map((ex) => ({ ex, s: sessions(logs[ex.id]) })).filter((e) => e.s.length)
-  const recent = all.flatMap((e) => e.s).filter((s) => { const n = daysBetween(s.date, today); return n >= 0 && n < 7 })
+  const thisWeek = (list) => list.flatMap((e) => e.s).filter((s) => { const n = daysBetween(s.date, today); return n >= 0 && n < 7 })
+  const byLatest = (list) => [...list].sort((a, b) => final(b.s).date.localeCompare(final(a.s).date))
+  const lifts = byLatest(all.filter((e) => !e.ex.cardio)), cardio = byLatest(all.filter((e) => e.ex.cardio))
+  const recent = thisWeek(lifts), moved = thisWeek(cardio)
+  const [min, mi] = totals(moved.flatMap((s) => s.sets))
   const calm = sessions(logs.unwind).filter((s) => { const n = daysBetween(s.date, today); return n >= 0 && n < 7 }).flatMap((s) => s.sets).reduce((t, s) => t + s[0], 0)
-  const lifted = recent.flatMap((s) => s.sets).reduce((t, [w, r]) => t + w * r, 0)
+  const lifted = lifts.reduce((sum, e) => sum + thisWeek([e]).flatMap((s) => s.sets).reduce((t, [w, r]) => t + (w + e.ex.bar) * r, 0), 0)
   const rested = Object.keys(MUSCLES).filter((m) => !vol[m] && EXERCISES.some((e) => e.primary.includes(m)))
   if (!all.length) return <main><h1>Progress</h1><div className="empty" style={{ marginTop: 24 }}><h3>Nothing to show yet</h3><p>Log a workout and this fills in with the muscles you trained and how your lifts are moving.</p></div></main>
   return (
     <main>
       <h1>Progress</h1><p className="mute">Last 7 days</p>
-      <div className="stats num"><div><b>{new Set(recent.map((s) => s.date)).size}</b><span>Workouts</span></div><div><b>{recent.reduce((t, s) => t + s.sets.length, 0)}</b><span>Sets</span></div><div><b>{lifted >= 10000 ? Math.round(lifted / 1000) + 'k' : lifted.toLocaleString()}</b><span>Pounds lifted</span></div></div>
+      <div className="stats num"><div><b>{new Set([...recent, ...moved].map((s) => s.date)).size}</b><span>Workouts</span></div><div><b>{recent.reduce((t, s) => t + s.sets.length, 0)}</b><span>Sets</span></div><div><b>{lifted >= 10000 ? Math.round(lifted / 1000) + 'k' : lifted.toLocaleString()}</b><span>Pounds lifted</span></div></div>
       {calm > 0 && <p className="mute small" style={{ margin: '-6px 4px 16px' }}>Plus {calm} quiet minute{calm === 1 ? '' : 's'} in Unwind.</p>}
       <div className="maps"><div><Body level={level} view="front" label="Front muscles trained this week" />Front</div><div><Body level={level} view="back" label="Back muscles trained this week" />Back</div></div>
       <p className="small mute" style={{ margin: '12px 4px 0' }}>Stronger shade means more sets.</p>
       {recent.length > 0 && rested.length > 0 && <div className="tip" style={{ marginTop: 20 }}><h3>Not trained this week</h3><p>{rested.map((m) => MUSCLES[m].name).join(', ')}</p></div>}
       {recent.length > 0 && <><h2>Sets by muscle</h2><ul className="bars">{Object.entries(vol).sort((a, b) => b[1] - a[1]).map(([m, v]) => <li key={m}><div><span>{MUSCLES[m].name}</span><span className="num mute">{v}</span></div><i style={{ '--w': (v / top) * 100 + '%' }} /></li>)}</ul><p className="small mute" style={{ marginTop: 8 }}>A set counts as half for muscles that only help.</p></>}
-      <h2>Your lifts</h2>
-      <ul className="list">{all.sort((a, b) => final(b.s).date.localeCompare(final(a.s).date)).map(({ ex, s }) => { const d = final(s).top[0] - s[0].top[0]; return <Row key={ex.id} ex={ex} sub={`${setText(final(s).top)}${d > 0 ? `, up ${d} lb since you started` : ''}`} /> })}</ul>
+      {cardio.length > 0 && <><h2>Cardio</h2>
+        <div className="stats num" style={{ margin: '0 0 10px' }}><div><b>{moved.length}</b><span>Session{moved.length === 1 ? '' : 's'}</span></div><div><b>{min}</b><span>Minutes</span></div><div><b>{mi}</b><span>Miles</span></div></div>
+        <ul className="list">{cardio.map(({ ex, s }) => <Row key={ex.id} ex={ex} sub={`${sessionText(ex, final(s))}, ${ago(final(s).date, today)}`} />)}</ul></>}
+      {lifts.length > 0 && <><h2>Your lifts</h2>
+      <ul className="list">{lifts.map(({ ex, s }) => { const d = final(s).top[0] - s[0].top[0]; return <Row key={ex.id} ex={ex} sub={`${setText(final(s).top)}${d > 0 ? `, up ${d} lb since you started` : ''}`} /> })}</ul></>}
     </main>
   )
 }

@@ -43,7 +43,7 @@ export const minutesOf = (ids) =>
 
 /** Suggest a session from what was trained today, or by time of day. */
 export function suggestFlow(groups, hour) {
-  const legs = groups.includes('Legs'), upper = groups.some((g) => ['Chest', 'Back', 'Shoulders', 'Arms'].includes(g))
+  const legs = groups.includes('Legs') || groups.includes('Cardio'), upper = groups.some((g) => ['Chest', 'Back', 'Shoulders', 'Arms'].includes(g))
   const id = legs && upper ? 'cooldown' : legs ? 'legs' : upper ? 'upper' : groups.length ? 'cooldown' : hour >= 20 || hour < 4 ? 'bedtime' : 'gentle'
   return FLOWS.find((f) => f.id === id)
 }

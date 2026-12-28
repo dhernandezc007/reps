@@ -1,6 +1,7 @@
 // The training log. Saved on this device straight away, and synced through the
 // host's database when there is one (the hosted version on claude.ai).
 // Shape: { [exerciseId]: { [date]: { s: [[weight, reps]], u: updatedAt } } }
+// Cardio uses the same pairs for [minutes, miles].
 import { useSyncExternalStore } from 'react'
 
 const KEY = 'reps.logs.v1'

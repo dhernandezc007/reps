@@ -27,6 +27,6 @@ export const levelOf = (ex) => ({ ...Object.fromEntries(ex.secondary.map((m) => 
 export const Thumb = memo(function Thumb({ ex }) {
   const m = MUSCLES[ex.primary[0]]
   const view = ex.primary[0] === 'calves' || !m.front || ex.primary[0] === 'triceps' ? 'back' : 'front'
-  const crop = ex.primary[0] === 'calves' ? 'calf' : ex.group === 'Legs' ? 'lower' : 'upper'
+  const crop = ex.primary[0] === 'calves' ? 'calf' : ex.group === 'Legs' || ex.cardio ? 'lower' : 'upper'
   return <span className="thumb"><Body level={levelOf(ex)} view={view} crop={crop} /></span>
 })

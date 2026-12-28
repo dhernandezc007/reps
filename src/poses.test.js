@@ -14,6 +14,7 @@ test('two-sided poses are held on each side', () => assert.equal(stepsOf(['pigeo
 test('sessions stay short', () => FLOWS.forEach((f) => assert.ok(minutesOf(f.poses) >= 4 && minutesOf(f.poses) <= 9, f.id + minutesOf(f.poses))))
 test('sessions follow what was trained', () => {
   assert.equal(suggestFlow(['Legs'], 18).id, 'legs')
+  assert.equal(suggestFlow(['Cardio'], 18).id, 'legs')
   assert.equal(suggestFlow(['Arms'], 18).id, 'upper')
   assert.equal(suggestFlow(['Legs', 'Back'], 18).id, 'cooldown')
   assert.equal(suggestFlow([], 22).id, 'bedtime')
@@ -23,11 +24,11 @@ test('breath cycle', () => {
 })
 const day = (d) => ({ [d]: { s: [[10, 10]] } })
 test('kettlebell legs count as leg day', () => {
-  const logs = { 'chest-press': day('2026-03-01'), 'lat-pulldown': day('2026-03-02'), 'goblet-squat': day('2026-03-03') }
+  const logs = { 'smith-bench': day('2026-03-01'), 'lat-pulldown': day('2026-03-02'), 'goblet-squat': day('2026-03-03') }
   assert.equal(nextRoutine(logs, ROUTINES, '2026-03-04').id, 'push')
 })
 test('leg day offers the version used last', () => {
-  const logs = { 'chest-press': day('2026-03-02'), 'lat-pulldown': day('2026-03-03'), 'goblet-squat': day('2026-03-01') }
+  const logs = { 'smith-bench': day('2026-03-02'), 'lat-pulldown': day('2026-03-03'), 'goblet-squat': day('2026-03-01') }
   assert.equal(nextRoutine(logs, ROUTINES, '2026-03-04').id, 'kettlebell')
 })
 test('a workout in progress comes first', () => {

@@ -1,4 +1,4 @@
-export const GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core']
+export const GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Cardio']
 
 /* Each muscle: which shapes it lights up on the body map, and what it does. */
 export const MUSCLES = {
@@ -22,8 +22,14 @@ export const MUSCLES = {
   calves: { name: 'Calves', latin: 'Gastrocnemius, soleus', back: ['calves'], front: ['calves'], does: 'Lifts your heel. Works on every step you take.' },
 }
 
+// What the Smith machine bar weighs with no plates on it. Sets are logged as plates only; the bar is added to totals.
+export const SMITH_BAR = 25
+
 const x = (id, name, group, kind, primary, secondary, reps, step, setup, steps, avoid, tip) =>
-  ({ id, name, group, kind, primary, secondary, reps, step, setup, steps, avoid, tip })
+  ({ id, name, group, kind, primary, secondary, reps, step, setup, steps, avoid, tip, bar: kind === 'Smith machine' ? SMITH_BAR : 0 })
+
+const cardio = (id, name, noun, mph, primary, secondary, mins, ...text) =>
+  ({ ...x(id, name, 'Cardio', 'Treadmill', primary, secondary, mins, 5, ...text), cardio: true, noun, mph })
 
 export const EXERCISES = [
   x('chest-press', 'Chest Press', 'Chest', 'Machine', ['chest'], ['frontDelts', 'triceps'], [8, 12], 5,
@@ -41,7 +47,11 @@ export const EXERCISES = [
   x('smith-bench', 'Smith Bench Press', 'Chest', 'Smith machine', ['chest'], ['triceps', 'frontDelts'], [6, 10], 10,
     'Slide a flat bench under the bar so it meets the middle of your chest. Set the safety stops just below that.',
     ['Grip a little wider than your shoulders and twist the bar to unhook it.', 'Lower until the bar lightly touches your chest.', 'Press up, then twist to hook the bar when you finish.'],
-    ['Flaring your elbows straight out to the sides', 'Skipping the safety stops'], 'Log the plates you add. The bar itself varies by machine, so just count it the same way each time.'),
+    ['Flaring your elbows straight out to the sides', 'Skipping the safety stops'], 'Log the plates you add. The app counts the bar for you.'),
+  x('smith-incline', 'Smith Incline Bench Press', 'Chest', 'Smith machine', ['chest', 'frontDelts'], ['triceps'], [6, 10], 10,
+    'Set a bench to about 30 degrees and slide it under the bar so it meets your upper chest. Set the safety stops just below that.',
+    ['Grip a little wider than your shoulders and twist the bar to unhook it.', 'Lower slowly until the bar lightly touches your upper chest.', 'Press up, then twist to hook the bar when you finish.'],
+    ['Setting the bench too steep, which turns it into a shoulder press', 'Flaring your elbows straight out to the sides', 'Skipping the safety stops'], 'Expect less weight than the flat bench. Log the plates you add. The app counts the bar for you.'),
   x('db-bench', 'Dumbbell Bench Press', 'Chest', 'Dumbbells', ['chest'], ['triceps', 'frontDelts'], [8, 12], 5,
     'Use a flat bench. Rest the dumbbells on your thighs, then lie back with them.',
     ['Start with the dumbbells over your chest, palms facing your feet.', 'Lower until your elbows are just below the bench.', 'Press up and slightly in.'],
@@ -137,7 +147,7 @@ export const EXERCISES = [
   x('smith-squat', 'Smith Squat', 'Legs', 'Smith machine', ['quads', 'glutes'], ['hamstrings', 'lowerBack'], [6, 10], 10,
     'Set the bar just below shoulder height and the safety stops just below your lowest point.',
     ['Rest the bar on your upper back, feet slightly in front of you.', 'Sit down until your thighs are about level.', 'Drive up through your whole foot.'],
-    ['Resting the bar on your neck', 'Lifting your heels', 'Letting your knees cave in'], 'Log the plates you add, not the bar.'),
+    ['Resting the bar on your neck', 'Lifting your heels', 'Letting your knees cave in'], 'Log the plates you add. The app counts the bar for you.'),
   x('hack-squat', 'Hack Squat', 'Legs', 'Machine', ['quads'], ['glutes', 'hamstrings'], [8, 12], 10,
     'Shoulders under the pads, back flat, feet shoulder width on the plate.',
     ['Straighten your legs and release the handles.', 'Lower until your knees are at about 90 degrees.', 'Push back up without locking your knees.'],
@@ -146,6 +156,14 @@ export const EXERCISES = [
     'Set the bar at mid-thigh height. Stand close, feet hip width.',
     ['Hold the bar with straight arms and a slight bend in your knees.', 'Push your hips back and lower the bar along your legs.', 'Stop when your hamstrings are tight, then drive your hips forward.'],
     ['Rounding your back', 'Turning it into a squat'], 'Think of closing a car door with your hips.'),
+  x('db-rdl', 'Romanian Deadlift (RDL)', 'Legs', 'Dumbbells', ['hamstrings', 'glutes'], ['lowerBack', 'forearms'], [8, 12], 5,
+    'Stand with your feet hip width, a dumbbell in each hand in front of your thighs.',
+    ['Soften your knees and keep that bend the whole time.', 'Push your hips back and slide the dumbbells down close to your legs.', 'Stop when your hamstrings are tight, then drive your hips forward to stand.'],
+    ['Rounding your back', 'Letting the dumbbells drift away from your legs', 'Bending your knees more to reach lower'], 'Most people stop just below the knee. Log the weight of one dumbbell.'),
+  x('hip-thrust', 'Hip Thrust', 'Legs', 'Smith machine', ['glutes'], ['hamstrings', 'quads'], [8, 12], 10,
+    'Set a flat bench beside the Smith machine and put a thick pad on the bar. Sit with your upper back against the bench and the bar across your hips.',
+    ['Plant your feet so your shins are upright when your hips are up.', 'Twist the bar to unhook it, then push through your heels until your body is level from shoulders to knees.', 'Squeeze your glutes for one second, then lower slowly.'],
+    ['Arching your lower back at the top', 'Pushing through your toes', 'Letting the bench slide'], 'Keep your chin tucked and your ribs down. Log the plates you add. The app counts the bar for you.'),
   x('glute-kickback', 'Glute Kickback', 'Legs', 'Machine', ['glutes'], ['hamstrings'], [10, 15], 5,
     'Rest your chest on the pad and put one foot on the plate.',
     ['Brace your stomach and hold the handles.', 'Push your foot back until your hip is straight.', 'Return slowly. Finish one side, then switch.'],
@@ -192,14 +210,28 @@ export const EXERCISES = [
     'Set the seat so the pivot lines up with your lower ribs.',
     ['Hold the handles lightly.', 'Curl your ribs toward your hips and breathe out.', 'Come back slowly without letting the stack touch.'],
     ['Pulling with your arms', 'Bending at the hips instead of curling'], 'It is a small movement. If you travel far, your hips are doing the work.'),
+
+  /* Cardio is logged as [minutes, miles]. The range is minutes, and noun names one entry. */
+  cardio('treadmill-walk', 'Treadmill Walk', 'walk', 3, ['calves', 'glutes'], ['hamstrings', 'quads'], [20, 45],
+    'Clip on the safety key and stand on the side rails. Start the belt slowly, then step on.',
+    ['Build up to a brisk pace, about 2.5 to 4 mph.', 'Stand tall and let your arms swing.', 'Slow down for the last two or three minutes.'],
+    ['Holding the rails the whole time', 'Looking down at your feet'], 'To make it harder without going faster, raise the incline a little.'),
+  cardio('treadmill-jog', 'Treadmill Jog', 'jog', 5, ['quads', 'calves'], ['glutes', 'hamstrings'], [15, 30],
+    'Clip on the safety key. Walk for three to five minutes to warm up.',
+    ['Raise the speed to an easy jog, about 4 to 6 mph.', 'Take short, light steps that land under your hips.', 'Walk for a few minutes to cool down.'],
+    ['Reaching out with your heel', 'Starting faster than you can keep up'], 'You should be able to speak in short sentences. If you can’t, slow down.'),
+  cardio('treadmill-run', 'Treadmill Run', 'run', 6.5, ['quads', 'hamstrings', 'calves'], ['glutes', 'abs'], [10, 30],
+    'Clip on the safety key. Walk, then jog, for about five minutes before you run.',
+    ['Raise the speed in small steps, to about 6 mph or more.', 'Lean forward slightly from your ankles and drive your elbows back.', 'Bring the speed down gradually, then walk until your breathing settles.'],
+    ['Jumping off a moving belt', 'Running close to the back of the belt', 'Tensing your shoulders'], 'New to running? Switch between one minute running and two minutes walking.'),
 ]
 export const byId = Object.fromEntries(EXERCISES.map((e) => [e.id, e]))
 
 export const ROUTINES = [
   { id: 'full', name: 'Full Body', note: 'One machine for each major area', ex: ['leg-press', 'chest-press', 'lat-pulldown', 'shoulder-press', 'leg-curl', 'ab-crunch'] },
-  { id: 'push', slot: 'push', name: 'Push', note: 'Chest, shoulders and triceps', ex: ['chest-press', 'incline-press', 'shoulder-press', 'pec-deck', 'lateral-raise', 'pushdown'] },
+  { id: 'push', slot: 'push', name: 'Push', note: 'Chest, shoulders and triceps', ex: ['smith-bench', 'smith-incline', 'shoulder-press', 'pec-deck', 'lateral-raise', 'pushdown'] },
   { id: 'pull', slot: 'pull', name: 'Pull', note: 'Back, rear shoulders and biceps', ex: ['lat-pulldown', 'seated-row', 'rear-delt-fly', 'back-extension', 'biceps-curl', 'hammer-curl'] },
-  { id: 'legs', slot: 'legs', name: 'Machine Legs', note: 'Quads, hamstrings, glutes and calves', ex: ['leg-press', 'leg-extension', 'leg-curl', 'hip-abduction', 'hip-adduction', 'calf-raise'] },
+  { id: 'legs', slot: 'legs', name: 'Machine Legs', note: 'Quads, hamstrings, glutes and calves', ex: ['leg-press', 'smith-rdl', 'hip-thrust', 'leg-extension', 'leg-curl', 'hip-abduction', 'hip-adduction', 'calf-raise'] },
   { id: 'kettlebell', slot: 'legs', name: 'Kettlebell Legs', note: 'Squat, hinge, lunge and swing', ex: ['goblet-squat', 'kb-deadlift', 'kb-lunge', 'kb-rdl', 'kb-sumo', 'kb-swing'] },
   { id: 'arms', name: 'Free Weight Arms', note: 'Biceps first, then triceps', ex: ['barbell-curl', 'incline-curl', 'hammer-curl', 'concentration-curl', 'pushdown'] },
 ]

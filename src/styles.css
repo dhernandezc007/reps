@@ -147,6 +147,7 @@ h1 + .mute { margin-top: 4px }
 .loud .opts button { background: var(--on-ink); color: var(--ink) }
 
 .entry { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 10px }
+.pace { text-align: center; margin: 0 0 12px }
 .step { background: var(--card); border-radius: var(--r); padding: 14px 10px 12px; text-align: center }
 .step label { font-size: 15px; color: var(--mute); display: block }
 .step input { width: 100%; border: 0; background: none; text-align: center; font-size: 46px; line-height: 1.1; height: 58px; font-weight: 700; letter-spacing: -.04em; padding: 0; border-radius: 12px; font-variant-numeric: tabular-nums }

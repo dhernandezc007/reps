@@ -21,11 +21,39 @@ export const sessions = (days = {}) =>
     .sort()
     .map((date) => ({ date, sets: days[date].s, top: topSet(days[date].s) }))
 
+const tidy = (n) => Math.round(n * 100) / 100
+/** Cardio sets are [minutes, miles]. Adds up a session. */
+export const totals = (sets) => sets.reduce(([m, d], s) => [tidy(m + s[0]), tidy(d + s[1])], [0, 0])
+export const cardioText = ([min, mi]) => `${min} min${mi ? `, ${mi} mi` : ''}`
+
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
 const PLATEAU_DAYS = 14
 const LAYOFF_DAYS = 21
 
+/** Cardio advice: build up time first, then speed. */
+function adviseCardio(ex, days, today) {
+  const [lo, hi] = ex.reps
+  const all = sessions(days)
+  // Same speed as last time, for a different number of minutes.
+  const plan = (min, mph) => { const r = Math.round((min * mph) / 6) / 10; return { w: min, r, label: cardioText([min, r]) } }
+  if (!all.length)
+    return { kind: 'start', title: 'Start easy', body: `Try ${lo} minutes at a pace you can keep up. Log the time and distance shown on the treadmill.`, options: [plan(lo, ex.mph)] }
+  const last = final(all)
+  const [min, mi] = totals(last.sets)
+  const mph = min ? (mi / min) * 60 : 0
+  const idle = daysBetween(last.date, today)
+  if (idle > LAYOFF_DAYS) {
+    const less = Math.max(5, Math.round((min * 0.7) / 5) * 5)
+    return { kind: 'ease', title: 'Ease back in', body: `It has been ${plural(idle, 'day')} since your last ${ex.noun}. Start with a shorter one.`, options: less < min ? [plan(less, mph)] : [] }
+  }
+  const title = `Last time: ${cardioText([min, mi])}`
+  if (min >= hi) return { kind: 'steady', title, body: 'That is a solid session. Keep the time the same and go a little faster when it feels easy.', options: [] }
+  const more = Math.min(hi, min + ex.step)
+  return { kind: 'steady', title, body: `If that felt comfortable, try ${more} minutes at the same pace.`, options: [plan(more, mph)] }
+}
+
 export function advise(ex, days, today = iso()) {
+  if (ex.cardio) return adviseCardio(ex, days, today)
   const [lo, hi] = ex.reps
   const all = sessions(days)
   if (!all.length)
@@ -108,10 +136,10 @@ export function advise(ex, days, today = iso()) {
   }
 }
 
-/** Sets per muscle over the last `n` days. Primary muscles count 1, assisting muscles 0.5. */
+/** Sets per muscle over the last `n` days. Primary muscles count 1, assisting muscles 0.5. Cardio has no sets to count. */
 export function volume(logs, exercises, today = iso(), n = 7) {
   const out = {}
-  for (const ex of exercises)
+  for (const ex of exercises.filter((e) => !e.cardio))
     for (const s of sessions(logs[ex.id])) {
       const ago = daysBetween(s.date, today)
       if (ago < 0 || ago >= n) continue

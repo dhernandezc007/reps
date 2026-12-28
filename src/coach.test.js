@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advise, sessions, volume, daysBetween } from './coach.js'
+import { advise, sessions, totals, volume, daysBetween } from './coach.js'
 
 const ex = { id: 'x', reps: [8, 12], step: 5, primary: ['chest'], secondary: ['triceps'] }
 const log = (o) => Object.fromEntries(Object.entries(o).map(([d, s]) => [d, { s }]))
@@ -39,3 +39,20 @@ test('day maths survives daylight saving', () => assert.equal(daysBetween('2026-
 test('volume counts assisting muscles at half', () => {
   assert.deepEqual(volume({ x: log({ '2026-03-14': [[1, 1], [1, 1]], '2026-03-01': [[1, 1]] }) }, [ex], '2026-03-15'), { chest: 2, triceps: 1 })
 })
+
+const walk = { id: 'w', cardio: true, noun: 'walk', mph: 3, reps: [20, 45], step: 5, primary: ['calves'], secondary: [] }
+test('cardio starts with an easy time and distance', () => {
+  const a = advise(walk, {}, '2026-03-15')
+  assert.deepEqual([a.kind, a.options[0].w, a.options[0].r], ['start', 20, 1])
+})
+test('cardio adds minutes at the same pace, using the whole session', () => {
+  const a = advise(walk, log({ '2026-03-14': [[10, 0.5], [10, 0.5]] }), '2026-03-15')
+  assert.deepEqual([a.options[0].w, a.options[0].r], [25, 1.3])
+})
+test('cardio without a distance still gets advice', () => {
+  assert.equal(advise(walk, log({ '2026-03-14': [[20, 0]] }), '2026-03-15').options[0].label, '25 min')
+})
+test('cardio stops adding minutes at the top of its range', () => assert.equal(advise(walk, log({ '2026-03-14': [[45, 2]] }), '2026-03-15').options.length, 0))
+test('cardio eases back in after a break', () => assert.equal(advise(walk, log({ '2026-01-01': [[30, 1.5]] }), '2026-03-15').options[0].w, 20))
+test('cardio is not counted as sets', () => assert.deepEqual(volume({ w: log({ '2026-03-14': [[20, 1]] }) }, [walk], '2026-03-15'), {}))
+test('session totals add up cleanly', () => assert.deepEqual(totals([[10, 0.1], [10.5, 0.2]]), [20.5, 0.3]))

@@ -1,6 +1,6 @@
 # Reps
 
-A personal gym tracker for iPhone, built around the machines and free weights found at Planet Fitness, with guided stretching and yoga.
+A personal gym tracker for iPhone, built around the machines and free weights found at Planet Fitness, with treadmill cardio, guided stretching and yoga.
 
     npm install
     npm run dev      # also prints a Network address your phone can open on the same Wi-Fi
