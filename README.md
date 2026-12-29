@@ -18,6 +18,8 @@ A personal gym tracker for iPhone, built around the machines and free weights fo
 - `src/Figure.jsx`: animated demonstrations.
 - `src/store.js`: saving, sync, backup.
 
+To get your log as a spreadsheet, tap the menu at the top of Today, then Download CSV.
+
 `npm run build` also writes `Reps.html`, the whole app in one file. Double-click it to use the app on a computer.
 The build supports Safari 14 (2020) and later, so avoid newer features such as `light-dark()` or `Array.at()`.
 

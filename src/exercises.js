@@ -28,6 +28,12 @@ export const SMITH_BAR = 25
 const x = (id, name, group, kind, primary, secondary, reps, step, setup, steps, avoid, tip) =>
   ({ id, name, group, kind, primary, secondary, reps, step, setup, steps, avoid, tip, bar: kind === 'Smith machine' ? SMITH_BAR : 0 })
 
+// Starts the number pickers lighter than usual, for small muscles.
+const light = (start, ex) => ({ ...ex, start })
+
+// No weight to log, only reps. `harder` is what to try once the reps get easy.
+const bodyweight = (harder, ...args) => ({ ...x(...args), body: true, harder })
+
 const cardio = (id, name, noun, mph, primary, secondary, mins, ...text) =>
   ({ ...x(id, name, 'Cardio', 'Treadmill', primary, secondary, mins, 5, ...text), cardio: true, noun, mph })
 
@@ -56,6 +62,22 @@ export const EXERCISES = [
     'Use a flat bench. Rest the dumbbells on your thighs, then lie back with them.',
     ['Start with the dumbbells over your chest, palms facing your feet.', 'Lower until your elbows are just below the bench.', 'Press up and slightly in.'],
     ['Bouncing out of the bottom', 'Letting your wrists fold back'], 'Log the weight of one dumbbell.'),
+  light(15, x('cable-fly', 'Cable Fly', 'Chest', 'Cable', ['chest'], ['frontDelts'], [10, 15], 5,
+    'Set both pulleys at chest height and attach the single handles. Take one in each hand and step forward, one foot in front.',
+    ['Open your arms wide with a slight bend in your elbows.', 'Sweep your hands together in front of your chest.', 'Squeeze for one second, then open slowly until your chest stretches.'],
+    ['Turning it into a press by bending your elbows', 'Letting the cables pull your arms far behind you'], 'Log the weight on one side.')),
+  light(15, x('cable-fly-low', 'Low to High Cable Fly', 'Chest', 'Cable', ['chest', 'frontDelts'], [], [10, 15], 5,
+    'Set both pulleys at the bottom and attach the single handles. Step forward with your palms facing up.',
+    ['Start with your hands low and wide, elbows slightly bent.', 'Sweep up and in until your hands meet at chin height.', 'Lower slowly along the same path.'],
+    ['Shrugging your shoulders', 'Leaning back to lift the weight'], 'This one targets your upper chest, so go lighter than the regular cable fly. Log the weight on one side.')),
+  light(15, x('cable-fly-high', 'High to Low Cable Fly', 'Chest', 'Cable', ['chest'], ['frontDelts'], [10, 15], 5,
+    'Set both pulleys at the top and attach the single handles. Step forward and lean in slightly.',
+    ['Start with your hands high and wide, elbows slightly bent.', 'Sweep down and in until your hands meet in front of your hips.', 'Let them rise slowly until your chest stretches.'],
+    ['Pushing down with your triceps', 'Rounding your shoulders forward at the bottom'], 'This one targets your lower chest. Log the weight on one side.')),
+  bodyweight('Take three seconds to lower, or put your feet on a bench.', 'push-up', 'Push-Up', 'Chest', 'Bodyweight', ['chest'], ['triceps', 'frontDelts', 'abs'], [8, 20], 1,
+    'Put your hands on the floor a little wider than your shoulders. Step your feet back until your body is straight.',
+    ['Brace your stomach and squeeze your glutes.', 'Lower until your chest is just above the floor, elbows angled back.', 'Push the floor away until your arms are straight.'],
+    ['Letting your hips sag or lift', 'Flaring your elbows straight out to the sides', 'Doing half reps'], 'Too hard for now? Put your hands on a bench or a Smith bar. The higher your hands, the easier it gets.'),
 
   x('lat-pulldown', 'Lat Pulldown', 'Back', 'Machine', ['lats'], ['biceps', 'rearDelts'], [8, 12], 5,
     'Lower the thigh pad until it holds you firmly in the seat.',
@@ -78,7 +100,7 @@ export const EXERCISES = [
     'Set the seat so the handles start level with your ears or chin.',
     ['Sit tall with your back on the pad.', 'Press up until your arms are almost straight.', 'Lower until your hands are back beside your ears.'],
     ['Arching your lower back', 'Lowering further than your shoulders allow'], 'If your neck feels tight, drop the weight and keep your shoulders down.'),
-  x('lateral-raise', 'Lateral Raise', 'Shoulders', 'Machine', ['sideDelts'], ['traps'], [10, 15], 5,
+  x('lateral-raise', 'Machine Lateral Raise', 'Shoulders', 'Machine', ['sideDelts'], ['traps'], [10, 15], 5,
     'Set the seat so your shoulders line up with the pivot points.',
     ['Rest your arms against the pads.', 'Lift out to the side until your elbows reach shoulder height.', 'Lower slowly without letting the stack touch.'],
     ['Shrugging as you lift', 'Raising above shoulder height'], 'Push out through your elbows, not your hands.'),
@@ -90,6 +112,22 @@ export const EXERCISES = [
     'Attach the rope and set the pulley at about eye level.',
     ['Step back with your arms straight.', 'Pull the rope toward your eyes, elbows high and wide.', 'Pause, then let it out slowly.'],
     ['Leaning back to move the weight', 'Dropping your elbows'], 'Pull the ends of the rope apart as it reaches you.'),
+  light(10, x('db-lateral-raise', 'Dumbbell Lateral Raise', 'Shoulders', 'Dumbbells', ['sideDelts'], ['traps'], [10, 15], 5,
+    'Stand tall with a dumbbell in each hand at your sides, palms facing in.',
+    ['Soften your elbows and keep that bend.', 'Lift out to the side until your hands reach shoulder height.', 'Lower for two or three seconds.'],
+    ['Swinging your body to start the rep', 'Shrugging as you lift', 'Raising above shoulder height'], 'Go lighter than you think. Log the weight of one dumbbell.')),
+  light(5, x('cable-lateral-raise', 'Cable Lateral Raise', 'Shoulders', 'Cable', ['sideDelts'], ['traps'], [10, 15], 5,
+    'Set the pulley at the bottom and attach a single handle. Stand side on and hold it with the hand farther from the machine.',
+    ['Start with your hand in front of your hips.', 'Lift out to the side until your hand reaches shoulder height.', 'Lower slowly. Finish one side, then switch.'],
+    ['Leaning away to move the weight', 'Shrugging as you lift'], 'The cable keeps your shoulder working at the bottom, where a dumbbell does not. Log reps for one arm.')),
+  light(10, x('cable-front-raise', 'Cable Front Raise', 'Shoulders', 'Cable', ['frontDelts'], ['sideDelts', 'chest'], [10, 15], 5,
+    'Set the pulley at the bottom and attach a single handle. Face away from the machine with the cable beside you.',
+    ['Start with your hand by your thigh, palm facing back.', 'Lift straight in front of you to shoulder height.', 'Lower slowly. Finish one side, then switch.'],
+    ['Leaning back to finish the rep', 'Raising above shoulder height'], 'Presses already work your front shoulders, so two sets are often enough. Log reps for one arm.')),
+  light(10, x('cable-rear-delt-fly', 'Cable Rear Delt Fly', 'Shoulders', 'Cable', ['rearDelts'], ['traps', 'lats'], [10, 15], 5,
+    'Set both pulleys at shoulder height with no handles. Hold the left cable in your right hand and the right cable in your left.',
+    ['Step back with your arms crossed in front of you.', 'Open your arms out and back in a wide arc.', 'Return slowly until your hands cross again.'],
+    ['Squeezing with your back instead of your shoulders', 'Bending your elbows to pull'], 'Keep it light enough to pause with your arms open. Log the weight on one side.')),
 
   x('barbell-curl', 'Barbell Curl', 'Arms', 'Barbell', ['biceps'], ['forearms'], [8, 12], 5,
     'Take a fixed barbell from the rack. Stand with your feet hip width, palms up, hands just outside your hips.',
@@ -123,6 +161,18 @@ export const EXERCISES = [
     'Set the pulley high and attach the rope or straight bar.',
     ['Stand tall with your elbows at your sides.', 'Push down until your arms are straight.', 'Let your hands rise to chest height, elbows still.'],
     ['Letting your elbows drift forward', 'Leaning your whole body over the bar'], 'Pretend your elbows are pinned to your ribs.'),
+  light(20, x('cable-overhead-extension', 'Overhead Cable Triceps Extension', 'Arms', 'Cable', ['triceps'], [], [10, 15], 5,
+    'Attach the rope and set the pulley at about head height. Hold the rope behind your head, face away and step forward.',
+    ['Lean forward slightly with one foot in front, elbows beside your head.', 'Straighten your arms up and forward.', 'Bend slowly until you feel a stretch behind your arms.'],
+    ['Letting your elbows flare wide', 'Arching your lower back', 'Moving your upper arms'], 'With your arms overhead, the long part of your triceps gets a bigger stretch.')),
+  light(10, x('cable-single-pushdown', 'Single Arm Cable Pushdown', 'Arms', 'Cable', ['triceps'], ['forearms'], [10, 15], 5,
+    'Set the pulley high and attach a single handle.',
+    ['Stand tall with your elbow at your side.', 'Push down until your arm is straight and squeeze.', 'Let your hand rise to chest height, elbow still. Finish one side, then switch.'],
+    ['Letting your elbow drift forward', 'Twisting your body to help'], 'Start with your weaker arm, then match its reps with the other. Log reps for one arm.')),
+  light(5, x('cable-kickback', 'Cable Triceps Kickback', 'Arms', 'Cable', ['triceps'], ['rearDelts'], [12, 15], 5,
+    'Set the pulley at about knee height with a single handle or no handle. Face the machine and bend forward from your hips.',
+    ['Lift your elbow until your upper arm is level with your back.', 'Straighten your arm behind you and squeeze.', 'Bend slowly, keeping your elbow high. Finish one side, then switch.'],
+    ['Dropping your elbow', 'Swinging your whole arm'], 'A small weight goes a long way here. Log reps for one arm.')),
   x('cable-curl', 'Cable Curl', 'Arms', 'Cable', ['biceps'], ['forearms'], [10, 15], 5,
     'Set the pulley at the bottom and attach the straight or EZ bar.',
     ['Stand tall, one step back, palms up.', 'Curl toward your shoulders without moving your elbows.', 'Lower slowly until your arms are straight.'],

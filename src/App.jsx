@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { advise, byDay, cardioText, cleanSets, daysBetween, final, iso, nextRoutine, sessions, startSet, totals, volume } from './coach.js'
+import { advise, byDay, cardioText, cleanSets, daysBetween, final, iso, nextRoutine, sessions, setText, startSet, toCsv, totals, volume } from './coach.js'
 import { byId, EXERCISES, GROUPS, MUSCLES, ROUTINES } from './exercises.js'
 import Demo from './Figure.jsx'
 import { Body, levelOf, Thumb } from './Muscles.jsx'
@@ -15,12 +15,12 @@ const when = (date, today) => {
 }
 /** The same, for the middle of a sentence. Month names keep their capital. */
 const ago = (date, today) => when(date, today).replace(/^(Today|Yesterday)$/, (m) => m.toLowerCase())
-const setText = ([w, r]) => `${w} lb × ${r}`
 /** One line for a session: total time and distance for cardio, best set for lifts. */
-const sessionText = (ex, s) => (ex.cardio ? cardioText(totals(s.sets)) : setText(s.top))
+const sessionText = (ex, s) => (ex.cardio ? cardioText(totals(s.sets)) : setText(ex, s.top))
 /** Every set of a session, in order. */
-const allSets = (ex, sets) => (ex.cardio ? sets.map(cardioText).join(' + ') : sets.map(setText).join(', '))
-const count = (n) => `${n} set${n === 1 ? '' : 's'}`
+const allSets = (ex, sets) => (ex.cardio ? sets.map(cardioText).join(' + ') : sets.map((s) => setText(ex, s)).join(', '))
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
+const count = (n) => plural(n, 'set')
 
 /** Today's date, kept right when the app is reopened the next morning. */
 function useToday() {
@@ -98,7 +98,7 @@ function Today({ logs, status, name, today, openRoutine, openData }) {
         <Body level={level} view={next.id === 'pull' ? 'back' : 'front'} />
       </button>
       {tips.length > 0 && <><h2>Suggestions</h2><ul className="list">{tips.map(({ ex, a }) => <Row key={ex.id} ex={ex} sub={a.options?.[0] ? `${a.title}: ${a.options[0].label}` : a.title} />)}</ul></>}
-      {done.length > 0 && <><h2>Done today</h2><ul className="list">{done.map((ex) => { const s = sessions({ t: logs[ex.id][today] })[0]; return <Row key={ex.id} ex={ex} done sub={ex.cardio ? sessionText(ex, s) : `${count(s.sets.length)}, best ${setText(s.top)}`} /> })}</ul></>}
+      {done.length > 0 && <><h2>Done today</h2><ul className="list">{done.map((ex) => { const s = sessions({ t: logs[ex.id][today] })[0]; return <Row key={ex.id} ex={ex} done sub={ex.cardio ? sessionText(ex, s) : `${count(s.sets.length)}, best ${setText(ex, s.top)}`} /> })}</ul></>}
       <h2>Workouts</h2>
       <ul className="list plain">{ROUTINES.map((r) => <li key={r.id}><button className="row" onClick={() => openRoutine(r.id)}><div><h3>{r.name}</h3><p>{r.note}</p></div><Icon n="chev" className="chev" /></button></li>)}</ul>
       <h2>Cardio</h2>
@@ -115,7 +115,7 @@ function Routine({ r, logs, today, open }) {
       <div className="nav"><button className="icon" onClick={() => go('today')} aria-label="Back to Today"><Icon n="back" /></button></div>
       <h1>{r.name}</h1><p className="mute">{r.note}. Aim for 2 or 3 sets of each.</p>
       <div className="maps" style={{ margin: '18px 0' }}><Body level={level} view="front" label={`Front muscles worked by ${r.name}`} /><Body level={level} view="back" label={`Back muscles worked by ${r.name}`} /></div>
-      <ul className="list">{r.ex.map((id) => { const ex = byId[id], n = logs[id]?.[today]?.s.length, last = final(sessions(logs[id])); return <Row key={id} ex={ex} done={n > 0} onClick={() => open(id)} sub={n ? `${count(n)} today` : last ? `Last: ${setText(last.top)}` : `${ex.reps[0]} to ${ex.reps[1]} reps`} /> })}</ul>
+      <ul className="list">{r.ex.map((id) => { const ex = byId[id], n = logs[id]?.[today]?.s.length, last = final(sessions(logs[id])); return <Row key={id} ex={ex} done={n > 0} onClick={() => open(id)} sub={n ? `${count(n)} today` : last ? `Last: ${setText(ex, last.top)}` : `${ex.reps[0]} to ${ex.reps[1]} reps`} /> })}</ul>
     </main>
   )
 }
@@ -179,6 +179,7 @@ function EditSession({ ex: fixed, date, logs, today, close }) {
   const there = (adding && logs[id]?.[day]?.s) || []
   const noun = ex?.cardio ? ex.noun : 'set'
   const cols = ex?.cardio ? ['Minutes', 'Miles'] : [ex?.bar ? 'Plates (lb)' : 'Weight (lb)', 'Reps']
+  const solo = ex?.body ? ' solo' : ''
   const save = (e) => { e.preventDefault(); setSets(id, day, [...there, ...sets]); close() }
   return (
     <Sheet title={adding ? 'Add to your log' : `Edit ${ex.name}`} close={close}>
@@ -196,11 +197,12 @@ function EditSession({ ex: fixed, date, logs, today, close }) {
           : <p className="mute">{when(date, today)}</p>}
         {there.length > 0 && <p className="warn num">Already logged that day: {allSets(ex, there)}. These will be added to it.</p>}
         {ex && <>
-          {rows.length > 0 && <div className="edit-set edit-head" aria-hidden="true"><span /><span>{cols[0]}</span><span>{cols[1]}</span><span /></div>}
+          {rows.length > 0 && <div className={'edit-set edit-head' + solo} aria-hidden="true"><span />{!ex.body && <span>{cols[0]}</span>}<span>{cols[1]}</span><span /></div>}
           {rows.map((s, i) => (
-            <div className="edit-set" key={i}>
+            <div className={'edit-set' + solo} key={i}>
               <span>{there.length + i + 1}</span>
               {s.map((v, j) => {
+                if (ex.body && j === 0) return null // reps only
                 const whole = j === 1 && !ex.cardio
                 return <input key={j} className="num" inputMode={whole ? 'numeric' : 'decimal'} autoComplete="off" value={v} aria-label={`${cols[j]}, ${noun} ${there.length + i + 1}`} onFocus={(e) => e.target.select()}
                   onChange={(e) => type(i, j, e.target.value.replace(',', '.').replace(whole ? /\D/g : /[^\d.]/g, ''))} />
@@ -268,10 +270,10 @@ function Log({ ex, days, today, startRest, next, openNext }) {
       </div>
       {ex.cardio
         ? <><div className="entry"><Stepper id="minutes" label="Minutes" value={w} set={setW} step={1} max={600} /><Stepper id="miles" label="Distance (mi)" value={r} set={setR} step={0.1} max={100} /></div><p className="small mute num pace">{paceText(w, r)}</p></>
-        : <div className="entry"><Stepper id="weight" label={ex.bar ? 'Plates (lb)' : 'Weight (lb)'} value={w} set={setW} step={5} max={1500} /><Stepper id="reps" label="Reps" value={r} set={setR} step={1} max={100} /></div>}
+        : <div className={'entry' + (ex.body ? ' solo' : '')}>{!ex.body && <Stepper id="weight" label={ex.bar ? 'Plates (lb)' : 'Weight (lb)'} value={w} set={setW} step={5} max={1500} />}<Stepper id="reps" label="Reps" value={r} set={setR} step={1} max={100} /></div>}
       {ex.bar > 0 && <p className="small mute num pace">{w} lb plates + {ex.bar} lb bar = {Math.round((w + ex.bar) * 100) / 100} lb total</p>}
       <button className="big" disabled={ex.cardio ? !w : !r} onClick={add}>{ex.cardio ? `Log ${ex.noun}` : `Log set ${sets.length + 1}`}</button>
-      {sets.length > 0 && <ol className="list plain sets">{sets.map((s, i) => <li key={i}><div className="set"><span>{label} {i + 1}</span><strong className="num">{ex.cardio ? cardioText(s) : setText(s)}</strong><button aria-label={`Delete ${label.toLowerCase()} ${i + 1}`} onClick={() => setSets(ex.id, today, sets.filter((_, j) => j !== i))}><Icon n="x" /></button></div></li>)}</ol>}
+      {sets.length > 0 && <ol className="list plain sets">{sets.map((s, i) => <li key={i}><div className="set"><span>{label} {i + 1}</span><strong className="num">{ex.cardio ? cardioText(s) : setText(ex, s)}</strong><button aria-label={`Delete ${label.toLowerCase()} ${i + 1}`} onClick={() => setSets(ex.id, today, sets.filter((_, j) => j !== i))}><Icon n="x" /></button></div></li>)}</ol>}
       {next && sets.length > 0 && <button className="next row" onClick={openNext}><Thumb ex={next} /><div><p>Next</p><h3>{next.name}</h3></div><Icon n="chev" className="chev" /></button>}
     </>
   )
@@ -295,10 +297,10 @@ function Learn({ ex }) {
   )
 }
 
-function Chart({ all, cardio }) {
+function Chart({ all, cardio, body }) {
   const pts = all.slice(-12)
-  const val = (s) => (cardio ? totals(s.sets)[0] : s.top[0])
-  const unit = cardio ? 'min' : 'lb'
+  const val = (s) => (cardio ? totals(s.sets)[0] : s.top[body ? 1 : 0])
+  const unit = cardio ? 'min' : body ? 'reps' : 'lb'
   const ys = pts.map(val)
   const lo = Math.min(...ys), hi = Math.max(...ys), W = 300, H = 110
   const at = pts.map((s, i) => [pts.length > 1 ? 5 + (i / (pts.length - 1)) * (W - 10) : W / 2, hi === lo ? H / 2 : H - 24 - ((val(s) - lo) / (hi - lo)) * (H - 50)])
@@ -307,7 +309,7 @@ function Chart({ all, cardio }) {
   return (
     <div className="chart">
       <h3>{cardio ? 'Minutes by session' : 'Best set by session'}</h3>
-      <svg viewBox={`0 0 ${W} ${H + 24}`} role="img" aria-label={`${cardio ? 'Time' : 'Weight'} went from ${ys[0]} to ${final(ys)} ${cardio ? 'minutes' : 'pounds'} over ${pts.length} sessions`}>
+      <svg viewBox={`0 0 ${W} ${H + 24}`} role="img" aria-label={`${cardio ? 'Time' : body ? 'Reps' : 'Weight'} went from ${ys[0]} to ${final(ys)} ${cardio ? 'minutes' : body ? 'reps' : 'pounds'} over ${pts.length} sessions`}>
         <polyline points={at.map((p) => p.join()).join(' ')} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         <circle cx={ex} cy={ey} r="5" fill="var(--ink)" />
         <text x={ex + (pts.length > 1 ? 5 : 0)} y={ey - 12} textAnchor={pts.length > 1 ? 'end' : 'middle'} style={{ fill: 'var(--ink)', fontWeight: 600 }}>{final(ys)} {unit}</text>
@@ -330,8 +332,8 @@ function History({ ex, logs, today }) {
   const sums = all.map((s) => totals(s.sets))
   return (
     <>
-      <Chart all={all} cardio={ex.cardio} />
-      <div className="stats num" style={{ gridTemplateColumns: '1fr 1fr', margin: '10px 0 0' }}>{ex.cardio ? <div><b>{Math.max(...sums.map((s) => s[0]))} min</b><span>Longest</span></div> : <div><b>{best[0]} × {best[1]}</b><span>Personal best</span></div>}<div><b>{all.length}</b><span>Session{all.length === 1 ? '' : 's'}</span></div></div>
+      <Chart all={all} cardio={ex.cardio} body={ex.body} />
+      <div className="stats num" style={{ gridTemplateColumns: '1fr 1fr', margin: '10px 0 0' }}>{ex.cardio ? <div><b>{Math.max(...sums.map((s) => s[0]))} min</b><span>Longest</span></div> : <div><b>{ex.body ? setText(ex, best) : `${best[0]} × ${best[1]}`}</b><span>Personal best</span></div>}<div><b>{all.length}</b><span>Session{all.length === 1 ? '' : 's'}</span></div></div>
       <h2>Sessions</h2>
       <p className="small mute" style={{ margin: '-6px 0 12px' }}>Tap a session to change it.</p>
       <ul className="list plain">{[...all].reverse().slice(0, 60).map((s) => <li key={s.date}><button className="row" onClick={() => setEdit({ date: s.date })}><div><h3>{when(s.date, today)}</h3><p className="num">{allSets(ex, s.sets)}</p></div><Icon n="chev" className="chev" /></button></li>)}</ul>
@@ -407,7 +409,7 @@ function Progress({ logs, today }) {
         <div className="stats num" style={{ margin: '0 0 10px' }}><div><b>{moved.length}</b><span>Session{moved.length === 1 ? '' : 's'}</span></div><div><b>{min}</b><span>Minutes</span></div><div><b>{mi}</b><span>Miles</span></div></div>
         <ul className="list">{cardio.map(({ ex, s }) => <Row key={ex.id} ex={ex} sub={`${sessionText(ex, final(s))}, ${ago(final(s).date, today)}`} />)}</ul></>}
       {lifts.length > 0 && <><h2>Your lifts</h2>
-      <ul className="list">{lifts.map(({ ex, s }) => { const d = final(s).top[0] - s[0].top[0]; return <Row key={ex.id} ex={ex} sub={`${setText(final(s).top)}${d > 0 ? `, up ${d} lb since you started` : ''}`} /> })}</ul></>}
+      <ul className="list">{lifts.map(({ ex, s }) => { const k = ex.body ? 1 : 0, d = final(s).top[k] - s[0].top[k]; return <Row key={ex.id} ex={ex} sub={`${setText(ex, final(s).top)}${d > 0 ? `, up ${ex.body ? plural(d, 'rep') : `${d} lb`} since you started` : ''}`} /> })}</ul></>}
     </main>
   )
 }
@@ -428,7 +430,29 @@ function Rest({ end, set }) {
 }
 
 /* ---- Backup sheet ---- */
-function Data({ status, name, close }) {
+/** Phones get the share sheet (Save to Files), since a home screen app can't download. Computers get a download. */
+async function saveCsv(logs) {
+  const name = `reps-${iso()}.csv`
+  const blob = new Blob(['\ufeff' + toCsv(logs, EXERCISES)], { type: 'text/csv' }) // the mark at the start helps Excel read it
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare) {
+    const files = [new File([blob], name, { type: 'text/csv' })]
+    if (navigator.canShare({ files }))
+      try { await navigator.share({ files }); return '' }
+      catch (e) { if (e.name === 'AbortError') return '' } // closed the share sheet
+  }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+  return `Saved as ${name}. Look in your downloads.`
+}
+
+function Data({ status, name, logs, close }) {
+  const [saved, setSaved] = useState('')
+  const empty = ![...EXERCISES, { id: 'unwind' }].some((e) => sessions(logs[e.id]).length)
   const [who, setWho] = useState(name)
   const saveName = () => { if (who.trim() !== name) setName(who) }
   const [msg, setMsg] = useState('')
@@ -450,6 +474,8 @@ function Data({ status, name, close }) {
       </form>
       <h2 style={{ marginTop: 28 }}>Your data</h2>
       <p className="mute">{status === 'synced' ? 'Your log is saved to your Claude account and on this device.' : status === 'memory' ? 'Your log is not being saved in this browser.' : 'Your log is saved on this device only. Copy a backup now and then.'}</p>
+      <button className="big" disabled={empty} onClick={async () => setSaved(await saveCsv(logs))}>Download CSV</button>
+      <p className="small mute" role="status" style={{ margin: '10px 4px 16px' }}>{saved || (empty ? 'Log something first, then you can download it here.' : 'Every set you have logged, ready for Excel, Numbers or Google Sheets.')}</p>
       <button className="big soft" onClick={copy}>Copy backup</button>
       <textarea id="restore" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a backup here to restore it" aria-label="Backup text" />
       <button className="big soft" disabled={!text.trim()} onClick={restore}>Restore</button>
@@ -508,7 +534,7 @@ export default function App() {
       {rest && <Rest end={rest} set={setRest} />}
       <nav className="tabs" aria-label="Main">{TABS.map(([id, name, d]) => <a key={id} href={'#' + id} aria-current={(flow && ex ? 'today' : tab) === id ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{name}</a>)}</nav>
       {plan && <Player plan={plan} logs={logs} today={today} close={() => setPlan(null)} />}
-      {data && <Data status={status} name={name} close={() => setData(false)} />}
+      {data && <Data status={status} name={name} logs={logs} close={() => setData(false)} />}
     </div>
   )
 }

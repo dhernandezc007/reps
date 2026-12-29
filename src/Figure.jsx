@@ -118,6 +118,16 @@ const SIDE = {
     under: () => [...seat(72, 118), pad([100, 97], [124, 116], 9), l([124, 116], [150, FLOOR])], over: (j) => [l(j.el, j.ha, 3), disc(j.ha, 5)] },
   pushdown: { a: { hip: [90, 96], ft: [92, 181], sh: [94, 45], ua: 96, fa: -38 }, b: { fa: 74 }, hot: ['ua'],
     under: (j) => [...stack(212, 8), l([122, 8], [196, 8], 3), cable([122, 8], j.ha)], over: (j) => [l([j.ha[0] - 6, j.ha[1] + 2], [j.ha[0] + 6, j.ha[1] - 2], 5)] },
+  'cable-single-pushdown': { a: { hip: [90, 96], ft: [92, 181], sh: [94, 45], ua: 96, fa: -38, ua2: 118, fa2: 40 }, b: { fa: 74 }, hot: ['ua'],
+    under: (j) => [...stack(212, 8), l([122, 8], [196, 8], 3), cable([122, 8], j.ha)], over: (j) => [disc(j.ha, 5)] },
+  'cable-overhead-extension': { a: { hip: [104, 102], ft: [134, 181], ft2: [82, 181], sh: [126, 55], nod: -72, ua: -28, fa: -176 }, b: { fa: -30 }, hot: ['ua'],
+    under: (j) => [...stack(28, 14), l([44, 34], [50, 34], 6), cable([50, 34], j.ha)], over: (j) => [disc(j.ha, 4)] },
+  'cable-kickback': { a: { hip: [82, 98], ft: [88, 181], sh: [125, 69], nod: -14, ua: 162, fa: 72 }, b: { fa: 164 }, hot: ['ua'],
+    under: (j) => [...stack(212, 14), l([196, 134], [190, 134], 6), cable(j.ha, [190, 134])], over: (j) => [disc(j.ha, 4)] },
+  'cable-front-raise': { a: { hip: [106, 96], ft: [108, 181], sh: [108, 45], ua: 88, fa: 82 }, b: { ua: 4, fa: 0 }, hot: ['delt'],
+    under: (j) => [...stack(28, 14), l([44, 178], [54, 178], 6), cable([54, 178], j.ha)], over: (j) => [disc(j.ha, 5)] },
+  'push-up': { a: { hip: [122, 168], ft: [36, 172], fd: 62, sh: [174, 166], ha: [168, 185] }, b: { hip: [117.5, 144.5], sh: [167, 128] }, hot: ['ua', 'chest'],
+    under: mat, over: () => [] },
   'cable-curl': { a: { hip: [90, 96], ft: [92, 181], sh: [92, 45], ua: 88, fa: 66 }, b: { fa: -58 }, hot: ['ua'],
     under: (j) => [...stack(212, 14), l([196, 178], [186, 178], 6), cable(j.ha, [186, 178])], over: (j) => [disc(j.ha, 5)] },
   'hammer-curl': { a: { hip: [112, 96], ft: [114, 181], sh: [114, 45], ua: 92, fa: 84 }, b: { fa: -56 }, hot: ['ua', 'fa'],
@@ -212,6 +222,20 @@ const FRONT = {
     under: () => [pad([120, 62], [120, 120], 30), pad([98, 134], [142, 134])], each: (j, m) => [l(m([j.kn[0] - 11, j.kn[1] - 9]), m([j.kn[0] - 11, j.kn[1] + 9]), 6)], extra: [] },
 }
 
+/* Standing, facing you. Arms given as angles (ua, fa) swing in an arc; 0 is straight out, 90 is down. */
+const FSTAND = { head: 25, sh: [19, 51], hip: [11, 103], kn: [14, 143], ft: [16, 181] }
+const towers = () => [l([20, 8], [20, 188]), l([220, 8], [220, 188]), l([20, 8], [220, 8]), l([12, 188], [28, 188], 5), l([212, 188], [228, 188], 5)]
+/** Cable fly: a pulley at height y on each side. */
+const fly = (y, a, b) => ({ a: { ...FSTAND, ...a }, b, hot: ['chest'], under: towers, extra: [], behind: (j, m) => [l(m([100, y]), m([94, y]), 7), cable(m([94, y]), m(j.ha))], each: (j, m) => [disc(m(j.ha), 4.5)] })
+FRONT['cable-fly'] = fly(56, { el: [46, 58], ha: [73, 57] }, { el: [38, 73], ha: [6, 74] })
+FRONT['cable-fly-low'] = fly(176, { el: [40, 71], ha: [60, 91] }, { el: [38, 68], ha: [6, 50] })
+FRONT['cable-fly-high'] = fly(18, { el: [44, 42], ha: [68, 30] }, { el: [33, 77], ha: [6, 97] })
+FRONT['cable-rear-delt-fly'] = { a: { ...FSTAND, el: [22, 68], ha: [-6, 58] }, b: { el: [47, 54], ha: [74, 52] }, hot: ['delt'], under: towers, extra: [],
+  behind: (j, m) => [l(m([100, 56]), m([94, 56]), 7)], each: (j, m) => [cable(m([-94, 56]), m(j.ha)), disc(m(j.ha), 4)] }
+FRONT['db-lateral-raise'] = { a: { ...FSTAND, ua: 82, fa: 86 }, b: { ua: 6, fa: -2 }, hot: ['delt'], under: () => [], extra: [], each: (j, m) => bell(m(j.ha)) }
+FRONT['cable-lateral-raise'] = { a: { ...FSTAND, ua: 94, fa: 120 }, b: { ua: 6, fa: -2 }, still: { ua: 62, fa: 140 }, hot: ['delt'], extra: [],
+  under: () => [l([20, 8], [20, 188]), l([12, 188], [28, 188], 5), l([20, 176], [26, 176], 7)], each: (j, m, i) => (i ? [] : [cable([26, 176], m(j.ha)), disc(m(j.ha), 4.5)]) }
+
 const kbTop = (j) => kettle([120, j.ha[1]])
 FRONT['kb-sumo'] = { a: { head: 25, sh: [19, 51], hip: [11, 103], kn: [30, 143], ft: [40, 181], el: [20, 80], ha: [5, 104] }, b: { head: 60, sh: [19, 86], hip: [12, 138], kn: [48, 146], ft: [40, 181], el: [20, 113], ha: [5, 138] }, hot: ['th'], under: () => [], extra: [], each: () => [], end: kbTop }
 FRONT.butterfly = { pose: true, a: { head: 82, sh: [19, 108], hip: [12, 160], kn: [40, 148], ft: [8, 178], el: [30, 134], ha: [12, 170] }, b: { kn: [54, 170] }, hot: ['th'], under: mat, extra: [], each: () => [] }
@@ -261,7 +285,10 @@ function Side({ def, t }) {
 }
 
 function Front({ def, t }) {
-  const j = lerpPose(def.a, def.b, t)
+  const pose = lerpPose(def.a, def.b, t)
+  const bend = (p) => { if (p.ua === undefined) return p; const el = go(p.sh, p.ua, 29); return { ...p, el, ha: go(el, p.fa, 28) } }
+  const j = bend(pose)
+  const arms = [j, def.still ? bend({ ...pose, ...def.still }) : j] // `still` rests the second arm
   const on = (k) => def.hot.includes(k)
   const sides = [1, -1].map((s) => (p) => [120 + p[0] * s, p[1]])
   return (
@@ -269,7 +296,7 @@ function Front({ def, t }) {
       <Gear shapes={[...def.under(j), ...def.extra, ...(def.behind ? sides.flatMap((m) => def.behind(j, m)) : [])]} />
       <circle cx="120" cy={j.head} r="11" className="fig-fill" />
       <path d={`M101,${j.sh[1]} L139,${j.sh[1]} L130,${j.hip[1] - 2} L110,${j.hip[1] - 2} Z`} className="fig-trunk" />
-      {on('chest') && sides.map((m, i) => <Bone key={i} a={m([6, 78])} b={m([14, 76])} w={13} on />)}
+      {on('chest') && sides.map((m, i) => <Bone key={i} a={m([6, j.sh[1] + 8])} b={m([14, j.sh[1] + 6])} w={13} on />)}
       {sides.map((m, i) => (
         <g key={i}>
           <Bone a={m(j.hip)} b={m(j.kn)} w={15} on={on('th')} />
@@ -279,11 +306,11 @@ function Front({ def, t }) {
       {def.top && <Gear shapes={def.top} />}
       {sides.map((m, i) => (
         <g key={i}>
-          <line x1={m(j.sh)[0]} y1={m(j.sh)[1]} x2={m(j.el)[0]} y2={m(j.el)[1]} strokeWidth="14" className="fig-gap" />
-          <Bone a={m(j.sh)} b={m(j.el)} w={11} />
-          <Bone a={m(j.el)} b={m(j.ha)} w={9} />
-          {on('delt') && <circle cx={m(j.sh)[0]} cy={m(j.sh)[1]} r="8.5" className="fig-on-fill" />}
-          <Gear shapes={def.each(j, m)} />
+          <line x1={m(j.sh)[0]} y1={m(j.sh)[1]} x2={m(arms[i].el)[0]} y2={m(arms[i].el)[1]} strokeWidth="14" className="fig-gap" />
+          <Bone a={m(j.sh)} b={m(arms[i].el)} w={11} />
+          <Bone a={m(arms[i].el)} b={m(arms[i].ha)} w={9} />
+          {on('delt') && !(i && def.still) && <circle cx={m(j.sh)[0]} cy={m(j.sh)[1]} r="8.5" className="fig-on-fill" />}
+          <Gear shapes={def.each(j, m, i)} />
         </g>
       ))}
       {def.end && <Gear shapes={def.end(j)} />}
@@ -292,7 +319,7 @@ function Front({ def, t }) {
 }
 
 // Centre each scene: machines with a weight stack fill the frame, the rest sit left of it.
-const SHIFT = { 'barbell-curl': -14, 'db-curl': -14, 'incline-curl': -8, 'preacher-curl': 0, 'concentration-curl': -6, 'goblet-squat': -14, 'kb-swing': 6, 'kb-deadlift': -14, 'kb-rdl': -14, 'kb-lunge': -14, 'chest-press': 0, 'incline-press': -8, 'smith-incline': -8, 'shoulder-press': -8, 'biceps-curl': 0, 'triceps-extension': 0, 'back-extension': 14, 'smith-squat': -14, 'smith-rdl': -14, 'db-rdl': -14, 'hip-thrust': 0, 'treadmill-walk': 8, 'treadmill-jog': 8, 'treadmill-run': 8, 'smith-bench': 0, 'db-bench': 0, 'leg-extension': 0, 'leg-curl': 0, 'ab-crunch': 0, 'hammer-curl': 4 }
+const SHIFT = { 'push-up': 0, 'cable-overhead-extension': 0, 'cable-front-raise': 0, 'barbell-curl': -14, 'db-curl': -14, 'incline-curl': -8, 'preacher-curl': 0, 'concentration-curl': -6, 'goblet-squat': -14, 'kb-swing': 6, 'kb-deadlift': -14, 'kb-rdl': -14, 'kb-lunge': -14, 'chest-press': 0, 'incline-press': -8, 'smith-incline': -8, 'shoulder-press': -8, 'biceps-curl': 0, 'triceps-extension': 0, 'back-extension': 14, 'smith-squat': -14, 'smith-rdl': -14, 'db-rdl': -14, 'hip-thrust': 0, 'treadmill-walk': 8, 'treadmill-jog': 8, 'treadmill-run': 8, 'smith-bench': 0, 'db-bench': 0, 'leg-extension': 0, 'leg-curl': 0, 'ab-crunch': 0, 'hammer-curl': 4 }
 const frame = (id) => `${SHIFT[id] ?? (FRONT[id] ? 10 : SIDE[id].pose ? 0 : 16)} 0 220 194`
 
 export function Pose({ id, t }) {

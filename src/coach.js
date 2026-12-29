@@ -24,6 +24,8 @@ export const sessions = (days = {}) =>
 const tidy = (n) => Math.round(n * 100) / 100
 /** Cardio sets are [minutes, miles]. Adds up a session. */
 export const totals = (sets) => sets.reduce(([m, d], s) => [tidy(m + s[0]), tidy(d + s[1])], [0, 0])
+/** One lifting set. Bodyweight exercises only have reps. */
+export const setText = (ex, [w, r]) => (ex.body ? `${r} rep${r === 1 ? '' : 's'}` : `${w} lb × ${r}`)
 export const cardioText = ([min, mi]) => `${min} min${mi ? `, ${mi} mi` : ''}`
 
 /** Where the number pickers start: the last session's best set, or a gentle first guess. */
@@ -31,7 +33,8 @@ export const startSet = (ex, days) =>
   final(sessions(days))?.top ||
   (ex.cardio
     ? [ex.reps[0], Math.round((ex.reps[0] * ex.mph) / 6) / 10]
-    : [ex.kind === 'Dumbbells' ? 15 : ex.kind === 'Kettlebell' ? 20 : 30, ex.reps[0] + 2])
+    : ex.body ? [0, ex.reps[0]]
+    : [ex.start || (ex.kind === 'Dumbbells' ? 15 : ex.kind === 'Kettlebell' ? 20 : 30), ex.reps[0] + 2])
 
 /** Typed values turned into sets, or null if one is unfinished. Distance may be left blank. */
 export function cleanSets(ex, rows) {
@@ -46,6 +49,17 @@ export function byDay(logs, exercises) {
   const days = {}
   for (const ex of exercises) for (const { date, sets } of sessions(logs[ex.id])) (days[date] = days[date] || []).push({ ex, sets })
   return Object.keys(days).sort().reverse().map((date) => ({ date, done: days[date] }))
+}
+
+/** The whole log as a spreadsheet: one row per set, oldest first. Weight is as logged, with the Smith bar in its own column. */
+export function toCsv(logs, exercises) {
+  const rows = byDay(logs, exercises).reverse().flatMap(({ date, done }) =>
+    done.flatMap(({ ex, sets }) => sets.map(([a, b], i) =>
+      [date, ex.name, ex.group, ex.kind, i + 1, ...(ex.cardio ? ['', '', '', a, b || ''] : [ex.body ? '' : a, ex.bar || '', b, '', ''])])))
+  const calm = sessions(logs.unwind).flatMap(({ date, sets }) => sets.map(([min], i) => [date, 'Unwind session', 'Unwind', '', i + 1, '', '', '', min, '']))
+  const all = [...rows, ...calm].sort((a, b) => a[0].localeCompare(b[0]))
+  const cell = (v) => (/[",\r\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v)
+  return [['Date', 'Exercise', 'Group', 'Equipment', 'Set', 'Weight (lb)', 'Bar (lb)', 'Reps', 'Minutes', 'Miles'], ...all].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
 }
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
@@ -74,8 +88,30 @@ function adviseCardio(ex, days, today) {
   return { kind: 'steady', title, body: `If that felt comfortable, try ${more} minutes at the same pace.`, options: [plan(more, mph)] }
 }
 
+/** Bodyweight advice: more reps, then a harder version. */
+function adviseBody(ex, days, today) {
+  const [lo, hi] = ex.reps
+  const all = sessions(days)
+  const goal = (r) => ({ w: 0, r, label: setText(ex, [0, r]) })
+  if (!all.length)
+    return { kind: 'start', title: 'Find your starting point', body: 'Do as many clean reps as you can, stopping when you have about two left. Log it, and suggestions start from there.' }
+  const last = final(all)
+  const r = last.top[1]
+  const idle = daysBetween(last.date, today)
+  if (idle > LAYOFF_DAYS) {
+    const less = Math.max(1, Math.round(r * 0.7))
+    return { kind: 'ease', title: 'Ease back in', body: `It has been ${plural(idle, 'day')} since your last session. Start with fewer reps.`, options: less < r ? [goal(less)] : [] }
+  }
+  if (last.sets.length >= 2 && last.sets.every((s) => s[1] >= hi))
+    return { kind: 'up', title: 'Ready for a harder version', body: `Every set reached ${hi} reps last time. ${ex.harder}` }
+  const title = `Last time: ${setText(ex, last.top)}`
+  if (r >= hi) return { kind: 'steady', title, body: `You hit ${hi}. Do it on every set, then try a harder version.`, options: [] }
+  return { kind: 'steady', title, body: r < lo ? `Build up to ${lo} clean reps. An easier version is a good way to get there.` : `Match it, then try for ${r + 1}.`, options: [goal(r + 1)] }
+}
+
 export function advise(ex, days, today = iso()) {
   if (ex.cardio) return adviseCardio(ex, days, today)
+  if (ex.body) return adviseBody(ex, days, today)
   const [lo, hi] = ex.reps
   const all = sessions(days)
   if (!all.length)
